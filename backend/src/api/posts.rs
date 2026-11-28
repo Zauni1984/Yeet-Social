@@ -516,11 +516,31 @@ pub async fn reshare_post(
     Ok(Json(ApiResponse::ok(())))
 }
 
+/// Who wrote a comment, as the comment list shows it.
+#[derive(Debug, serde::Serialize)]
+pub struct CommentAuthor {
+    pub username: Option<String>,
+    pub display_name: Option<String>,
+    pub avatar_url: Option<String>,
+}
+
+/// A comment with its author. The list used to return only `author_id`, so
+/// the app showed every commenter as "user".
+#[derive(Debug, serde::Serialize)]
+pub struct CommentOut {
+    pub id: Uuid,
+    pub post_id: Uuid,
+    pub author_id: Uuid,
+    pub content: String,
+    pub created_at: chrono::DateTime<Utc>,
+    pub author: CommentAuthor,
+}
+
 pub async fn get_comments(
     State(state): State<AppState>,
     OptionalAuth(auth): OptionalAuth,
     Path(id): Path<Uuid>,
-) -> AppResult<Json<ApiResponse<Vec<Comment>>>> {
+) -> AppResult<Json<ApiResponse<Vec<CommentOut>>>> {
     // Comments follow the post: removed/deleted posts have no readable
     // comments, followers-only and adult posts only for eligible viewers.
     let viewer = match auth.as_ref() {
@@ -528,8 +548,10 @@ pub async fn get_comments(
         None => None,
     }.unwrap_or(Uuid::nil());
     let sql = format!(
-        "SELECT c.id, c.post_id, c.author_id, c.content, c.created_at
+        "SELECT c.id, c.post_id, c.author_id, c.content, c.created_at,
+                u.username, u.display_name, u.avatar_url
            FROM comments c JOIN posts p ON p.id = c.post_id
+           JOIN users u ON u.id = c.author_id
           WHERE c.post_id = $1 AND p.deleted_at IS NULL AND p.is_removed = FALSE
             AND {vis}
             AND (p.is_adult = FALSE OR p.author_id = $2::uuid
@@ -539,9 +561,14 @@ pub async fn get_comments(
         vis = visibility_sql("$2"));
     // Dynamic SQL audited for sqlx 0.9 (`SqlSafeStr`): only constant fragments or
     // whitelisted identifiers are interpolated; every user-supplied value is bound.
-    let comments = sqlx::query_as::<_, Comment>(sqlx::AssertSqlSafe(sql.as_str()))
+    type Row = (Uuid, Uuid, Uuid, String, chrono::DateTime<Utc>, Option<String>, Option<String>, Option<String>);
+    let rows = sqlx::query_as::<_, Row>(sqlx::AssertSqlSafe(sql.as_str()))
         .bind(id).bind(viewer).bind(crate::api::middleware::store_safe())
         .fetch_all(state.db.pool()).await.map_err(AppError::Database)?;
+    let comments = rows.into_iter().map(|(id, post_id, author_id, content, created_at, username, display_name, avatar_url)| CommentOut {
+        id, post_id, author_id, content, created_at,
+        author: CommentAuthor { username, display_name, avatar_url },
+    }).collect();
     Ok(Json(ApiResponse::ok(comments)))
 }
 
