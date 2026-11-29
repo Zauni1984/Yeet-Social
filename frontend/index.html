@@ -1291,6 +1291,7 @@ html.ld-on body{overflow:hidden}
       'settings.pushRegistered':'Notifications enabled on this device',
       'settings.pushUnregistered':'Notifications disabled on this device',
       'settings.verifySeed':'Verify recovery phrase',
+      'share.gone':'This post is no longer available.','common.close':'Close',
       'auth.age18':'I am at least 18 years old.','auth.age18Required':'YEET Social is for adults only. Please confirm that you are at least 18.',
       'pwr.forgot':'Forgot password?','pwr.needEmail':'Enter your email address above first.','pwr.sent':'If an account exists for this address, we have sent a link to set a new password. It is valid for 1 hour.','pwr.title':'Set a new password','pwr.hint':'Choose a new password for your account. All devices are signed out afterwards.','pwr.save':'Save new password','pwr.done':'Password saved. You can now log in with it.','pwr.err.RESET_LINK_INVALID':'This link is not valid or has expired. Request a new one with "Forgot password?".',
       'pw.title':'Password','pw.current':'Current password','pw.new':'New password (at least 8 characters)','pw.repeat':'Repeat new password','pw.code':'Authenticator code','pw.change':'Change password','pw.changed':'Password changed. All other devices were signed out.','pw.mismatch':'The new passwords do not match.','pw.fill':'Please fill in all fields.','pw.walletOnly':'This account signs in with a wallet and has no password.','pw.err.PASSWORD_WRONG':'The current password is not correct.','pw.err.PASSWORD_TOO_SHORT':'The new password needs at least 8 characters.','pw.err.PASSWORD_TOO_LONG':'The password is too long.','pw.err.PASSWORD_SAME':'The new password must differ from the current one.','pw.err.PASSWORD_NOT_SET':'This account signs in with a wallet and has no password.','pw.err.MFA_REQUIRED':'Please enter your authenticator code.','pw.err.MFA_INVALID':'The authenticator code is not valid.','pw.err.rate':'Too many attempts. Please try again later.',
@@ -1736,6 +1737,7 @@ html.ld-on body{overflow:hidden}
       'settings.pushRegistered':'Benachrichtigungen auf diesem Gerät aktiviert',
       'settings.pushUnregistered':'Benachrichtigungen auf diesem Gerät deaktiviert',
       'settings.verifySeed':'Recovery-Phrase prüfen',
+      'share.gone':'Dieser Beitrag ist nicht mehr verfügbar.','common.close':'Schließen',
       'auth.age18':'Ich bin mindestens 18 Jahre alt.','auth.age18Required':'YEET Social ist nur für Erwachsene. Bitte bestätige, dass du mindestens 18 bist.',
       'pwr.forgot':'Passwort vergessen?','pwr.needEmail':'Gib zuerst oben deine E-Mail-Adresse ein.','pwr.sent':'Falls zu dieser Adresse ein Konto existiert, haben wir einen Link zum Festlegen eines neuen Passworts geschickt. Er ist 1 Stunde gültig.','pwr.title':'Neues Passwort festlegen','pwr.hint':'Wähle ein neues Passwort für dein Konto. Danach werden alle Geräte abgemeldet.','pwr.save':'Neues Passwort speichern','pwr.done':'Passwort gespeichert. Du kannst dich jetzt damit anmelden.','pwr.err.RESET_LINK_INVALID':'Dieser Link ist ungültig oder abgelaufen. Fordere über „Passwort vergessen?“ einen neuen an.',
       'pw.title':'Passwort','pw.current':'Aktuelles Passwort','pw.new':'Neues Passwort (mindestens 8 Zeichen)','pw.repeat':'Neues Passwort wiederholen','pw.code':'Authenticator-Code','pw.change':'Passwort ändern','pw.changed':'Passwort geändert. Alle anderen Geräte wurden abgemeldet.','pw.mismatch':'Die neuen Passwörter stimmen nicht überein.','pw.fill':'Bitte alle Felder ausfüllen.','pw.walletOnly':'Dieses Konto meldet sich per Wallet an und hat kein Passwort.','pw.err.PASSWORD_WRONG':'Das aktuelle Passwort ist nicht korrekt.','pw.err.PASSWORD_TOO_SHORT':'Das neue Passwort braucht mindestens 8 Zeichen.','pw.err.PASSWORD_TOO_LONG':'Das Passwort ist zu lang.','pw.err.PASSWORD_SAME':'Das neue Passwort muss sich vom aktuellen unterscheiden.','pw.err.PASSWORD_NOT_SET':'Dieses Konto meldet sich per Wallet an und hat kein Passwort.','pw.err.MFA_REQUIRED':'Bitte gib deinen Authenticator-Code ein.','pw.err.MFA_INVALID':'Der Authenticator-Code ist nicht gültig.','pw.err.rate':'Zu viele Versuche. Bitte später erneut versuchen.',
@@ -30473,7 +30475,7 @@ function _buildFeedPostEl(p, opts){
   });
   const el=document.createElement('div');
   el.style.cssText='padding:16px 20px;border-bottom:1px solid var(--border)';
-  el.innerHTML=_promoBanner(p)+_repostBanner(p)+'<div style=display:flex;align-items:center;gap:10px;margin-bottom:10px><div onclick="showProfile(\''+_jsq(authorAddr)+'\')" style="width:40px;height:40px;border-radius:50%;background:var(--card-2);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;overflow:hidden">'+_avatarInner(p.author)+'</div><div><b onclick="showProfile(\''+_jsq(authorAddr)+'\')" style="font-size:14px;cursor:pointer">'+short+'</b>'+((p.author&&p.author.is_bot)?'<span class="bot-badge" title="Bot" aria-label="Bot">BOT</span>':'')+_autoBadge(p)+'<div style=font-size:12px;color:var(--muted)>'+metaTime+'</div></div></div><div style=font-size:15px;line-height:1.6;margin-bottom:12px>'+txt+_liveCtaCard(p)+renderMediaUrl(p)+(p.is_permanent?'<div style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--accent);border:1px solid var(--accent);border-radius:12px;padding:2px 8px;margin:4px 0"><span class="yi yi-pin"></span> '+window.t('post.permanent')+' &bull; '+(p.visibility==='followers'?'<span class="yi yi-user"></span> '+window.t('post.visFollowers'):'<span class="yi yi-globe"></span> '+window.t('post.visPublic'))+'</div>':'')+'</div><div class="post-actions" style="display:flex;align-items:center;position:relative"><button class="like-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:var(--muted)" data-pid="'+(p.id)+'"><span class="like-heart"><span class="yi yi-heart"></span></span> <span class="like-count">'+(p.like_count||0)+'</span></button><button class="comment-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:var(--muted)" data-pid="'+(p.id)+'"><span class="yi yi-chat"></span> <span>'+(p.comment_count||0)+'</span></button>'+(showTip?'<button class="tip-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:#f5a623" data-pid="'+(p.id)+'"><span class="yi yi-gift"></span> <span class="tip-count">'+(p.tip_total_yeet||0)+'</span></button>':'')+''+(showRepost?'<button class="repost-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:var(--muted)" data-pid="'+(p.id)+'" data-reposts="'+(p.repost_count||0)+'" title="'+window.t('post.reshare')+'"><span class="yi yi-repost"></span> <span>'+(p.repost_count||0)+'</span></button>':'')+'<button class="more-btn" data-pid="'+(p.id)+'" data-reposts="'+(p.repost_count||0)+'" style="background:transparent;border:none;outline:none;cursor:pointer;color:var(--muted);font-size:20px;padding:2px 10px;margin-left:auto" title="'+window.t('post.more')+'"><span class="yi yi-more"></span></button></div><div class="comment-section" id="comments-'+p.id+'" style="display:none"><div class="comment-input-row" style="display:none"><textarea class="comment-input" rows="1" placeholder="'+window.t('comments.placeholder')+'" id="cinput-'+p.id+'" style="background:var(--card-2);border:1px solid var(--border-2);border-radius:20px;padding:8px 14px;color:var(--text);font-size:13px;outline:none;resize:none;flex:1"></textarea><button class="comment-submit" style="display:none" data-pid="'+p.id+'">'+window.t('comments.send')+'</button></div><div class="comments-list" id="clist-'+p.id+'"></div></div>';
+  el.innerHTML=_promoBanner(p)+_repostBanner(p)+'<div style=display:flex;align-items:center;gap:10px;margin-bottom:10px><div onclick="showProfile(\''+_jsq(authorAddr)+'\')" style="width:40px;height:40px;border-radius:50%;background:var(--card-2);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;overflow:hidden">'+_avatarInner(p.author)+'</div><div><b onclick="showProfile(\''+_jsq(authorAddr)+'\')" style="font-size:14px;cursor:pointer">'+short+'</b>'+((p.author&&p.author.is_bot)?'<span class="bot-badge" title="Bot" aria-label="Bot">BOT</span>':'')+_autoBadge(p)+'<div style=font-size:12px;color:var(--muted)>'+metaTime+'</div></div></div><div style=font-size:15px;line-height:1.6;margin-bottom:12px>'+txt+_liveCtaCard(p)+renderMediaUrl(p)+(p.is_permanent?'<div style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--accent);border:1px solid var(--accent);border-radius:12px;padding:2px 8px;margin:4px 0"><span class="yi yi-pin"></span> '+window.t('post.permanent')+' &bull; '+(p.visibility==='followers'?'<span class="yi yi-user"></span> '+window.t('post.visFollowers'):'<span class="yi yi-globe"></span> '+window.t('post.visPublic'))+'</div>':'')+'</div><div class="post-actions" style="display:flex;align-items:center;position:relative"><button class="like-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:var(--muted)" data-pid="'+(p.id)+'"><span class="like-heart"><span class="yi yi-heart"></span></span> <span class="like-count">'+(p.like_count||0)+'</span></button><button class="comment-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:var(--muted)" data-pid="'+(p.id)+'"><span class="yi yi-chat"></span> <span>'+(p.comment_count||0)+'</span></button>'+(showTip?'<button class="tip-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:#f5a623" data-pid="'+(p.id)+'"><span class="yi yi-gift"></span> <span class="tip-count">'+(p.tip_total_yeet||0)+'</span></button>':'')+''+(showRepost?'<button class="repost-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:var(--muted)" data-pid="'+(p.id)+'" data-reposts="'+(p.repost_count||0)+'" title="'+window.t('post.reshare')+'"><span class="yi yi-repost"></span> <span>'+(p.repost_count||0)+'</span></button>':'')+'<button class="more-btn" data-pid="'+(p.id)+'" data-reposts="'+(p.repost_count||0)+'" style="background:transparent;border:none;outline:none;cursor:pointer;color:var(--muted);font-size:20px;padding:2px 10px;margin-left:auto" title="'+window.t('post.more')+'"><span class="yi yi-more"></span></button></div><div class="comment-section" id="comments-'+p.id+'" style="display:none"><div class="comment-input-row" style="display:none"><textarea class="comment-input" rows="1" placeholder="'+window.t('comments.placeholder')+'" id="cinput-'+p.id+'" style="background:var(--card-2);border:1px solid var(--border-2);border-radius:20px;padding:8px 14px;color:var(--text);font-size:13px;outline:none;resize:none;flex:1;font-family:inherit"></textarea><button class="comment-submit" style="display:none;background:var(--accent);color:var(--on-accent);border:none;border-radius:20px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;margin-left:8px;font-family:inherit" data-pid="'+p.id+'">'+window.t('comments.send')+'</button></div><div class="comments-list" id="clist-'+p.id+'"></div></div>';
   if(foundUrls.length>0){
     var previewEl=document.createElement('div');
     previewEl.style.cssText='margin:8px 0 4px';
@@ -34397,6 +34399,51 @@ function openPostMenu(btn) {
   }
   setTimeout(function(){ document.addEventListener('click', closeMenu); }, 50);
 }
+
+// Shared links look like /?post=<id>. Nothing used to read the parameter, so
+// such a link only opened the feed. The linked post now opens on top of it.
+window.openSharedPost = async function(postId){
+  if(!/^[0-9a-f-]{36}$/i.test(postId||'')) return;
+  var jwt=localStorage.getItem('yeet_jwt');
+  var p=null;
+  try{
+    var r=await fetch('/api/v1/posts/'+postId,{headers: jwt ? {Authorization:'Bearer '+jwt} : {}});
+    var d=await r.json().catch(function(){return {};});
+    if(r.ok&&d.success) p=d.data;
+  }catch(e){ showToast(window.t('common.networkError'),'error'); return; }
+  if(!p){ showToast(window.t('share.gone')); return; }
+  var old=document.getElementById('sharedPostOv'); if(old) old.remove();
+  var ov=document.createElement('div'); ov.id='sharedPostOv';
+  ov.style.cssText='position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:9000;overflow:auto;padding:16px;box-sizing:border-box';
+  var box=document.createElement('div');
+  box.style.cssText='max-width:600px;margin:40px auto;background:var(--bg);border:1px solid var(--border-2);border-radius:14px;overflow:hidden';
+  var bar=document.createElement('div');
+  bar.style.cssText='display:flex;justify-content:flex-end;padding:8px 10px;border-bottom:1px solid var(--border)';
+  var x=document.createElement('button'); x.type='button'; x.textContent=window.t('common.close');
+  x.style.cssText='background:var(--card-2);border:1px solid var(--border-2);color:var(--text);border-radius:8px;padding:6px 12px;cursor:pointer;font-size:13px';
+  x.onclick=function(){ ov.remove(); };
+  bar.appendChild(x); box.appendChild(bar);
+  box.appendChild(window._buildFeedPostEl(p));
+  ov.appendChild(box);
+  ov.addEventListener('click',function(e){ if(e.target===ov) ov.remove(); });
+  // First in the document: the same post may also sit in the feed behind, and
+  // the comment code looks its elements up by id.
+  document.body.insertBefore(ov, document.body.firstChild);
+};
+(function(){
+  try{
+    var q=new URLSearchParams(location.search), id=q.get('post');
+    if(!id) return;
+    q.delete('post'); var rest=q.toString();
+    history.replaceState(null,'',location.pathname+(rest?'?'+rest:'')+location.hash);
+    var tries=0;
+    var go=function(){
+      if(typeof window._buildFeedPostEl==='function' && document.body) return window.openSharedPost(id);
+      if(++tries<50) setTimeout(go,100);
+    };
+    if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',go); else go();
+  }catch(e){}
+})();
 
 function sharePost(postId) {
   var url = window.location.origin + '/?post=' + postId;

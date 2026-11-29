@@ -197,8 +197,14 @@ abgleichen.
 | Was | Vorgabe | Stand |
 |---|---|---|
 | App-Symbol | 512 × 512 PNG | `frontend/icons/store-icon-512.png` |
-| Feature-Grafik | 1024 × 500 | fehlt |
-| Screenshots Telefon | mindestens 2, Hochformat | fehlen |
+| Feature-Grafik | 1024 × 500 | `docs/play-store/feature-graphic.png` |
+| Screenshots Telefon | mindestens 2, Hochformat | je 4 in `docs/play-store/screenshots/de/` und `.../en/` (1080 × 1920): Feed, Profil, Kommentare, Startseite |
+
+Die Grafiken erzeugt `scripts/build-store-assets.cjs`. Das Skript legt
+Demo-Konten und Demo-Beiträge an und braucht dafür ein lokales Backend mit
+einer Wegwerf-Datenbank; niemals gegen den Produktivserver laufen lassen. Die
+Screenshots entstehen im Android-Modus, zeigen also, was die Play-App zeigt.
+Die gezeigten Personen und Beiträge sind erfunden.
 
 **Kategorie:** Soziale Netzwerke. **Kontakt:** eine Support-E-Mail-Adresse und
 die Website.

@@ -493,6 +493,15 @@
         "#Android",
         "#Safety"
       ]
+    },
+    {
+      "id": "2026-11-28-00-comments-shared-links",
+      "text": "Fixed: comments now show who wrote them (every commenter used to appear as \"user\"), and the comment box and Send button look like the rest of the app. Also fixed: a shared post link now opens that post instead of just the feed. If the post has expired you get a short notice.",
+      "tags": [
+        "#Comments",
+        "#Sharing",
+        "#Bugfix"
+      ]
     }
   ]
 }
