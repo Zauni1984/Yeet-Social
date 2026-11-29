@@ -502,6 +502,14 @@
         "#Sharing",
         "#Bugfix"
       ]
+    },
+    {
+      "id": "2026-11-29-00-network-setting-hidden",
+      "text": "Tidied up: the \"Network\" choice in Settings is gone. It showed \"BSC Mainnet\" although YEET currently runs on the test network, and switching it never changed anything. The network is set by the platform.",
+      "tags": [
+        "#Settings",
+        "#Cleanup"
+      ]
     }
   ]
 }

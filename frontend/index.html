@@ -717,7 +717,10 @@ html.ld-on body{overflow:hidden}
         </div>
         <div id="ageBadgeToggleNote" style="display:none;font-size:11px;color:var(--muted);margin-top:6px" data-i18n="verify.toggleBadgeNote">Turn off to hide the purple badge without losing your verification.</div>
       </div>
-      <div style="background:var(--card-2);border-radius:12px;padding:16px">
+      <!-- Hidden: the chain is set by the server (GET /api/v1/config), the
+           choice here had no effect and showed "BSC Mainnet" while the
+           platform runs on the testnet. -->
+      <div id="settingNetworkCard" hidden style="display:none;background:var(--card-2);border-radius:12px;padding:16px">
         <div style="font-weight:700;font-size:13px;color:var(--muted);margin-bottom:12px;text-transform:uppercase;letter-spacing:1px" data-i18n="settings.network">Network</div>
         <div style="display:flex;align-items:center;justify-content:space-between">
           <span style="font-size:14px" data-i18n="settings.network">Network</span>
