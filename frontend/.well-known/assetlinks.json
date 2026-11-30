@@ -1,11 +1,14 @@
 [
   {
-    "relation": ["delegate_permission/common.handle_all_urls"],
+    "relation": [
+      "delegate_permission/common.handle_all_urls"
+    ],
     "target": {
       "namespace": "android_app",
       "package_name": "it.justyeet.app",
       "sha256_cert_fingerprints": [
-        "22:AA:C0:B4:40:86:C5:6B:5A:E8:88:5D:D9:5D:E0:4E:A4:F4:40:BE:15:15:DA:84:57:A7:A4:4B:EA:63:1E:DC"
+        "22:AA:C0:B4:40:86:C5:6B:5A:E8:88:5D:D9:5D:E0:4E:A4:F4:40:BE:15:15:DA:84:57:A7:A4:4B:EA:63:1E:DC",
+        "8C:AF:9F:FA:90:59:0B:7F:0E:AA:41:7A:0C:33:70:E8:12:16:D3:B5:68:A8:39:A5:AA:7C:E4:98:F4:9B:C5:09"
       ]
     }
   }
