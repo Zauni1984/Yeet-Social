@@ -1294,6 +1294,7 @@ html.ld-on body{overflow:hidden}
       'settings.pushRegistered':'Notifications enabled on this device',
       'settings.pushUnregistered':'Notifications disabled on this device',
       'settings.verifySeed':'Verify recovery phrase',
+      'toast.uploadingImage':'Uploading image...','toast.needText':'Please add some text to your post.',
       'share.gone':'This post is no longer available.','common.close':'Close',
       'auth.age18':'I am at least 18 years old.','auth.age18Required':'YEET Social is for adults only. Please confirm that you are at least 18.',
       'pwr.forgot':'Forgot password?','pwr.needEmail':'Enter your email address above first.','pwr.sent':'If an account exists for this address, we have sent a link to set a new password. It is valid for 1 hour.','pwr.title':'Set a new password','pwr.hint':'Choose a new password for your account. All devices are signed out afterwards.','pwr.save':'Save new password','pwr.done':'Password saved. You can now log in with it.','pwr.err.RESET_LINK_INVALID':'This link is not valid or has expired. Request a new one with "Forgot password?".',
@@ -1740,6 +1741,7 @@ html.ld-on body{overflow:hidden}
       'settings.pushRegistered':'Benachrichtigungen auf diesem Gerät aktiviert',
       'settings.pushUnregistered':'Benachrichtigungen auf diesem Gerät deaktiviert',
       'settings.verifySeed':'Recovery-Phrase prüfen',
+      'toast.uploadingImage':'Bild wird hochgeladen...','toast.needText':'Bitte schreibe etwas Text zu deinem Beitrag.',
       'share.gone':'Dieser Beitrag ist nicht mehr verfügbar.','common.close':'Schließen',
       'auth.age18':'Ich bin mindestens 18 Jahre alt.','auth.age18Required':'YEET Social ist nur für Erwachsene. Bitte bestätige, dass du mindestens 18 bist.',
       'pwr.forgot':'Passwort vergessen?','pwr.needEmail':'Gib zuerst oben deine E-Mail-Adresse ein.','pwr.sent':'Falls zu dieser Adresse ein Konto existiert, haben wir einen Link zum Festlegen eines neuen Passworts geschickt. Er ist 1 Stunde gültig.','pwr.title':'Neues Passwort festlegen','pwr.hint':'Wähle ein neues Passwort für dein Konto. Danach werden alle Geräte abgemeldet.','pwr.save':'Neues Passwort speichern','pwr.done':'Passwort gespeichert. Du kannst dich jetzt damit anmelden.','pwr.err.RESET_LINK_INVALID':'Dieser Link ist ungültig oder abgelaufen. Fordere über „Passwort vergessen?“ einen neuen an.',
@@ -31500,6 +31502,9 @@ function updateCharCount(){
   cc.textContent=len;
   cc.style.color=len>390?'#ff4444':len>340?'#f0a500':'var(--muted)';
 }
+// The composer calls this from an inline oninput. This script's functions are
+// not global by themselves, so without the export the counter stayed at 0.
+window.updateCharCount = updateCharCount;
 // Live search dropdown — debounced, calls /api/v1/search, renders user
 // + post hits, click navigates to profile or post.
 var _searchTimer = null;
@@ -31567,6 +31572,7 @@ function liveSearch(q){
   if(!q || q.trim().length < 2){ closeSearchResults(); return; }
   _searchTimer = setTimeout(function(){ runSearch(q.trim(), false); }, 250);
 }
+window.liveSearch = liveSearch; // inline oninput of the search field (same reason as updateCharCount)
 async function runSearch(q, force){
   var jwt = localStorage.getItem('yeet_jwt');
   if(!jwt){
@@ -31765,16 +31771,37 @@ function submitPost(){
   var jwt = localStorage.getItem('yeet_jwt');
   if(!jwt){ openWalletModal(); return; }
   const txt=document.getElementById('postTxt').value.trim();
-  if(!txt)return;
+  if(!txt){
+    // The server needs text with every post; say so instead of doing nothing.
+    if(window._postImageB64||window._postMediaUrl) showToast(window.t('toast.needText'),'error');
+    return;
+  }
+  // An attached image is uploaded first; the post then carries its
+  // /uploads/ URL. Sending the picture inline as a data: URL is refused by
+  // the server ("media_url too long").
+  if(window._postImageB64 && !window._postImageUrl){
+    if(window._postImageUploading) return;
+    window._postImageUploading = true;
+    showToast(window.t('toast.uploadingImage'));
+    uploadPostImage(window._postImageB64).then(function(url){
+      window._postImageUploading = false;
+      window._postImageUrl = url;
+      submitPost();
+    }).catch(function(err){
+      window._postImageUploading = false;
+      showToast(window.t('toast.uploadFailed')+': '+((err && err.message) || ''),'error');
+    });
+    return;
+  }
   showToast(window.t('toast.posting'));
   var _activeTab=document.querySelector('.tab.active');
   var _tabIs18=(_activeTab&&_activeTab.dataset&&_activeTab.dataset.tab==='adult')||false;
   var _checkboxIs18=!!(document.getElementById('adultToggle')&&document.getElementById('adultToggle').checked);
   var isAdult=_tabIs18||_checkboxIs18;
-  // Videos are uploaded separately and exposed as a /uploads/posts-media/
-  // URL in window._postMediaUrl. Images stay inline (base64) for now.
-  // Whichever is set wins; the composer enforces only one at a time.
-  var mediaUrl = window._postMediaUrl || window._postImageB64 || null;
+  // Videos and images are uploaded separately and exposed as an /uploads/
+  // URL (window._postMediaUrl / window._postImageUrl). Whichever is set
+  // wins; the composer enforces only one at a time.
+  var mediaUrl = window._postMediaUrl || window._postImageUrl || null;
   // Schedule branch: if the user picked a publish_at, route to the
   // scheduled-posts endpoint instead of /posts. Server enforces the
   // 1-min-in-the-future floor; we mirror it client-side so we don't
@@ -31802,7 +31829,7 @@ function submitPost(){
     }).then(r=>r.json()).then(d=>{
       if(d && d.success){
         document.getElementById('postTxt').value='';
-        window._postImageB64=null;window._postMediaUrl=null;window._postIsNFT=false;window._postNFTPrice=null;window._postIsPermanent=false;
+        window._postImageB64=null;window._postImageUrl=null;window._postMediaUrl=null;window._postIsNFT=false;window._postNFTPrice=null;window._postIsPermanent=false;updateCharCount();
         var pmb=document.getElementById('permToggleBtn');if(pmb)pmb.style.color='';
         var pnd=document.getElementById('nftPriceDisplay');if(pnd)pnd.style.display='none';
         var pw=document.getElementById('imgPreviewWrap');if(pw)pw.style.display='none';
@@ -31825,7 +31852,7 @@ function submitPost(){
       if(d.success===false)showToast(window.t('common.error')+': '+(d.error&&d.error.message||window.t('toast.postFailed')));
       else{
         document.getElementById('postTxt').value='';
-        window._postImageB64=null;window._postMediaUrl=null;window._postIsNFT=false;window._postNFTPrice=null;window._postIsPermanent=false;
+        window._postImageB64=null;window._postImageUrl=null;window._postMediaUrl=null;window._postIsNFT=false;window._postNFTPrice=null;window._postIsPermanent=false;updateCharCount();
         var pw=document.getElementById('imgPreviewWrap');if(pw)pw.style.display='none';
         var vw=document.getElementById('videoPreviewWrap');if(vw)vw.style.display='none';
         var vi=document.getElementById('videoInput');if(vi)vi.value='';
@@ -33355,7 +33382,7 @@ function ingestComposerImage(file){
       if(approxBytes > 5 * 1024 * 1024){
         showToast(window.t('toast.imageTooLarge5'),'error'); return resolve();
       }
-      window._postImageB64 = dataUrl;
+      window._postImageB64 = dataUrl; window._postImageUrl = null;
       var preview = document.getElementById('imgPreview');
       var wrap = document.getElementById('imgPreviewWrap');
       if (preview) preview.src = dataUrl;
@@ -33376,7 +33403,7 @@ function _readAsDataUrlAndSet(file){
   return new Promise(function(res){
     var reader = new FileReader();
     reader.onload = function(e){
-      window._postImageB64 = e.target.result;
+      window._postImageB64 = e.target.result; window._postImageUrl = null;
       var preview = document.getElementById('imgPreview');
       var wrap = document.getElementById('imgPreviewWrap');
       if (preview) preview.src = e.target.result;
@@ -33433,8 +33460,34 @@ document.addEventListener('DOMContentLoaded', wireComposerImageHotpaths);
 // Also wire when the composer is dynamically re-rendered (it isn't
 // today, but defensive in case loadFeed swaps it).
 setTimeout(wireComposerImageHotpaths, 1500);
+// Upload the composer image (held as a data: URL for the preview) and
+// resolve with its /uploads/ URL.
+function uploadPostImage(dataUrl){
+  var jwt = localStorage.getItem('yeet_jwt') || '';
+  var m = /^data:(image\/[a-z0-9.+-]+);base64,(.*)$/i.exec(dataUrl || '');
+  if(!m) return Promise.reject(new Error(window.t('toast.invalidFormat')));
+  var bin = atob(m[2]), bytes = new Uint8Array(bin.length);
+  for(var i=0;i<bin.length;i++) bytes[i] = bin.charCodeAt(i);
+  var type = m[1].toLowerCase();
+  var ext = type==='image/png' ? 'png' : type==='image/webp' ? 'webp' : type==='image/gif' ? 'gif' : 'jpg';
+  var fd = new FormData();
+  fd.append('file', new Blob([bytes], {type:type}), 'image.'+ext);
+  return fetch('/api/v1/uploads/post-media',{
+    method:'POST',
+    headers: jwt ? {'Authorization':'Bearer '+jwt} : {},
+    body: fd,
+  }).then(async function(r){
+    if(r.status === 413) throw new Error(window.t('toast.imageTooLargeServer'));
+    var ct = r.headers.get('content-type') || '';
+    if(ct.indexOf('application/json') === -1) throw new Error('HTTP '+r.status);
+    var d = await r.json();
+    if(!d.success) throw new Error((d.error && d.error.message) || 'upload');
+    return d.data.url;
+  });
+}
+
 function removeImage() {
-  window._postImageB64 = null;
+  window._postImageB64 = null; window._postImageUrl = null;
   var wrap = document.getElementById('imgPreviewWrap');
   if (wrap) wrap.style.display = 'none';
   var inp = document.getElementById('imgInput');
