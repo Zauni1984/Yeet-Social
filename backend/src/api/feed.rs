@@ -59,6 +59,16 @@ struct FeedRow {
     automation_kind: Option<String>,
     #[sqlx(default)]
     is_adult: Option<bool>,
+    #[sqlx(default)]
+    author_username: Option<String>,
+    /// Reposts go through POST /posts/:id/repost, which counts in
+    /// `repost_count` (not `reshare_count`).
+    #[sqlx(default)]
+    repost_count: Option<i32>,
+    #[sqlx(default)]
+    visibility: Option<String>,
+    #[sqlx(default)]
+    is_liked: Option<bool>,
 }
 
 pub async fn get_feed(
@@ -88,6 +98,7 @@ pub async fn get_feed(
             p.like_count, p.reshare_count, p.comment_count,
             p.expires_at, p.created_at,
             u.id as author_id, u.wallet_address, u.display_name, u.avatar_url,
+            u.username AS author_username, p.repost_count, COALESCE(p.visibility::text, 'public') AS visibility, p.is_adult AS is_adult,
             COALESCE(p.tip_total_yeet, 0.0) as tip_total_yeet,
             p.media_url, CAST(p.nft_price_yeet AS DOUBLE PRECISION), p.is_permanent, CAST(p.ppv_price_yeet AS DOUBLE PRECISION),
             p.reposted_from,
@@ -95,7 +106,8 @@ pub async fn get_feed(
             (SELECT ou.username FROM users ou WHERE ou.id = (SELECT op.author_id FROM posts op WHERE op.id = p.reposted_from)) AS reposted_from_author_username,
             p.promoted_live_id, p.pinned_until, p.lang, p.kind, u.is_bot AS author_is_bot, p.automation_kind,
             (p.ppv_price_yeet IS NULL OR p.ppv_price_yeet = 0 OR p.author_id = $3
-              OR EXISTS(SELECT 1 FROM ppv_unlocks pu WHERE pu.user_id = $3 AND pu.post_id = p.id)) AS is_unlocked
+              OR EXISTS(SELECT 1 FROM ppv_unlocks pu WHERE pu.user_id = $3 AND pu.post_id = p.id)) AS is_unlocked,
+            EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $3) AS is_liked
         FROM posts p JOIN users u ON p.author_id = u.id
         WHERE p.expires_at > NOW() AND p.is_removed = FALSE AND p.deleted_at IS NULL AND p.is_adult = FALSE
           AND (p.is_permanent = FALSE OR p.created_at > NOW() - INTERVAL '24 hours' OR $4::text IS NOT NULL OR $7::bool OR u.is_bot)
@@ -155,6 +167,7 @@ pub async fn get_permanent_feed(
             p.like_count, p.reshare_count, p.comment_count,
             p.expires_at, p.created_at,
             u.id as author_id, u.wallet_address, u.display_name, u.avatar_url,
+            u.username AS author_username, p.repost_count, COALESCE(p.visibility::text, 'public') AS visibility, p.is_adult AS is_adult,
             COALESCE(p.tip_total_yeet, 0.0) as tip_total_yeet,
             p.media_url, CAST(p.nft_price_yeet AS DOUBLE PRECISION), p.is_permanent, CAST(p.ppv_price_yeet AS DOUBLE PRECISION),
             p.reposted_from,
@@ -162,7 +175,8 @@ pub async fn get_permanent_feed(
             (SELECT ou.username FROM users ou WHERE ou.id = (SELECT op.author_id FROM posts op WHERE op.id = p.reposted_from)) AS reposted_from_author_username,
             p.promoted_live_id, p.pinned_until, p.lang, p.kind, u.is_bot AS author_is_bot, p.automation_kind,
             (p.ppv_price_yeet IS NULL OR p.ppv_price_yeet = 0 OR p.author_id = $3
-              OR EXISTS(SELECT 1 FROM ppv_unlocks pu WHERE pu.user_id = $3 AND pu.post_id = p.id)) AS is_unlocked
+              OR EXISTS(SELECT 1 FROM ppv_unlocks pu WHERE pu.user_id = $3 AND pu.post_id = p.id)) AS is_unlocked,
+            EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $3) AS is_liked
         FROM posts p JOIN users u ON p.author_id = u.id
         WHERE p.is_permanent = TRUE AND p.is_removed = FALSE AND p.deleted_at IS NULL AND p.is_adult = FALSE
           AND (COALESCE(p.visibility::text, 'public') = 'public' OR p.author_id = $3
@@ -229,14 +243,16 @@ pub async fn fetch_post(state: &AppState, post_id: Uuid, viewer_id: Option<Uuid>
             p.like_count, p.reshare_count, p.comment_count,
             p.expires_at, p.created_at,
             u.id as author_id, u.wallet_address, u.display_name, u.avatar_url,
+            u.username AS author_username, p.repost_count, COALESCE(p.visibility::text, 'public') AS visibility, p.is_adult AS is_adult,
             COALESCE(p.tip_total_yeet, 0.0) as tip_total_yeet,
             p.media_url, CAST(p.nft_price_yeet AS DOUBLE PRECISION), p.is_permanent, CAST(p.ppv_price_yeet AS DOUBLE PRECISION),
             p.reposted_from,
             (SELECT COALESCE(ou.display_name, ou.username) FROM users ou WHERE ou.id = (SELECT op.author_id FROM posts op WHERE op.id = p.reposted_from)) AS reposted_from_author_name,
             (SELECT ou.username FROM users ou WHERE ou.id = (SELECT op.author_id FROM posts op WHERE op.id = p.reposted_from)) AS reposted_from_author_username,
-            p.promoted_live_id, p.pinned_until, p.lang, p.kind, u.is_bot AS author_is_bot, p.automation_kind, p.is_adult,
+            p.promoted_live_id, p.pinned_until, p.lang, p.kind, u.is_bot AS author_is_bot, p.automation_kind,
             (p.ppv_price_yeet IS NULL OR p.ppv_price_yeet = 0 OR p.author_id = $2::uuid
-              OR EXISTS(SELECT 1 FROM ppv_unlocks pu WHERE pu.user_id = $2::uuid AND pu.post_id = p.id)) AS is_unlocked
+              OR EXISTS(SELECT 1 FROM ppv_unlocks pu WHERE pu.user_id = $2::uuid AND pu.post_id = p.id)) AS is_unlocked,
+            EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $2::uuid) AS is_liked
         FROM posts p JOIN users u ON p.author_id = u.id
         WHERE p.id = $1 AND p.expires_at > NOW() AND p.is_removed = FALSE AND p.deleted_at IS NULL
           AND (COALESCE(p.visibility::text, 'public') = 'public' OR p.author_id = $2::uuid
@@ -274,6 +290,7 @@ pub async fn get_following_feed(
             p.like_count, p.reshare_count, p.comment_count,
             p.expires_at, p.created_at,
             u.id as author_id, u.wallet_address, u.display_name, u.avatar_url,
+            u.username AS author_username, p.repost_count, COALESCE(p.visibility::text, 'public') AS visibility, p.is_adult AS is_adult,
             COALESCE(p.tip_total_yeet, 0.0) as tip_total_yeet,
             p.media_url, CAST(p.nft_price_yeet AS DOUBLE PRECISION), p.is_permanent, CAST(p.ppv_price_yeet AS DOUBLE PRECISION),
             p.reposted_from,
@@ -281,7 +298,8 @@ pub async fn get_following_feed(
             (SELECT ou.username FROM users ou WHERE ou.id = (SELECT op.author_id FROM posts op WHERE op.id = p.reposted_from)) AS reposted_from_author_username,
             p.promoted_live_id, p.pinned_until, p.lang, p.kind, u.is_bot AS author_is_bot, p.automation_kind,
             (p.ppv_price_yeet IS NULL OR p.ppv_price_yeet = 0 OR p.author_id = $1
-              OR EXISTS(SELECT 1 FROM ppv_unlocks pu WHERE pu.user_id = $1 AND pu.post_id = p.id)) AS is_unlocked
+              OR EXISTS(SELECT 1 FROM ppv_unlocks pu WHERE pu.user_id = $1 AND pu.post_id = p.id)) AS is_unlocked,
+            EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $1) AS is_liked
         FROM posts p JOIN users u ON p.author_id = u.id
         JOIN follows f ON f.following_id = p.author_id
         WHERE f.follower_id = $1 AND p.expires_at > NOW() AND p.deleted_at IS NULL AND p.is_adult = FALSE AND p.is_removed = FALSE
@@ -328,12 +346,16 @@ fn row_to_feed_post(r: FeedRow) -> FeedPost {
         like_count: r.like_count as i32,
         reshare_count: r.reshare_count as i32,
         comment_count: r.comment_count as i32,
-        is_liked: false,
+        is_liked: r.is_liked.unwrap_or(false),
+        repost_count: r.repost_count.unwrap_or(0),
+        // The API speaks 'public' / 'followers'; the enum value is 'followers_only'.
+        visibility: match r.visibility.as_deref() { Some("public") | None => "public".into(), _ => "followers".into() },
         expires_at: r.expires_at,
         created_at: r.created_at,
         author: FeedPostAuthor {
             id: r.author_id,
             wallet_address: r.wallet_address,
+            username: r.author_username,
             display_name: r.display_name,
             avatar_url: r.avatar_url,
             is_bot: r.author_is_bot.unwrap_or(false),
@@ -422,6 +444,7 @@ pub async fn get_user_posts(
             p.like_count, p.reshare_count, p.comment_count,
             p.expires_at, p.created_at,
             u.id as author_id, u.wallet_address, u.display_name, u.avatar_url,
+            u.username AS author_username, p.repost_count, COALESCE(p.visibility::text, 'public') AS visibility, p.is_adult AS is_adult,
             COALESCE(p.tip_total_yeet, 0.0) as tip_total_yeet,
             p.media_url, CAST(p.nft_price_yeet AS DOUBLE PRECISION), p.is_permanent, CAST(p.ppv_price_yeet AS DOUBLE PRECISION),
             p.reposted_from,
@@ -429,7 +452,8 @@ pub async fn get_user_posts(
             (SELECT ou.username FROM users ou WHERE ou.id = (SELECT op.author_id FROM posts op WHERE op.id = p.reposted_from)) AS reposted_from_author_username,
             p.promoted_live_id, p.pinned_until, p.lang, p.kind, u.is_bot AS author_is_bot, p.automation_kind,
             (p.ppv_price_yeet IS NULL OR p.ppv_price_yeet = 0 OR p.author_id = $4
-              OR EXISTS(SELECT 1 FROM ppv_unlocks pu WHERE pu.user_id = $4 AND pu.post_id = p.id)) AS is_unlocked
+              OR EXISTS(SELECT 1 FROM ppv_unlocks pu WHERE pu.user_id = $4 AND pu.post_id = p.id)) AS is_unlocked,
+            EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $4) AS is_liked
         FROM posts p JOIN users u ON p.author_id = u.id
         WHERE p.author_id = $1 AND p.expires_at > NOW()
           AND p.is_removed = FALSE AND p.deleted_at IS NULL{}
@@ -490,37 +514,51 @@ pub async fn get_adult_feed(
     let page = q.page.unwrap_or(1).max(1);
     let per_page = q.per_page.unwrap_or(20).clamp(1, 50);
     let offset = (page - 1) * per_page;
-    let (f_langs, f_countries) = match resolve_viewer_id(&state, &auth).await { Ok(id) => viewer_filters(&state, id).await, Err(_) => (Vec::new(), Vec::new()) };
+    let viewer_id = resolve_viewer_id(&state, &auth).await?;
+    let (f_langs, f_countries) = viewer_filters(&state, viewer_id).await;
 
     let rows = sqlx::query_as::<_, FeedRow>(
         "SELECT p.id, p.content, p.media_urls, p.is_nft, p.nft_token_id,
             p.like_count, p.reshare_count, p.comment_count,
             p.expires_at, p.created_at,
             u.id as author_id, u.wallet_address, u.display_name, u.avatar_url,
+            u.username AS author_username, p.repost_count, COALESCE(p.visibility::text, 'public') AS visibility, p.is_adult AS is_adult,
             COALESCE(p.tip_total_yeet, 0.0) as tip_total_yeet,
             p.media_url, CAST(p.nft_price_yeet AS DOUBLE PRECISION), p.is_permanent, CAST(p.ppv_price_yeet AS DOUBLE PRECISION),
-            p.lang, p.kind, u.is_bot AS author_is_bot, p.automation_kind
+            p.lang, p.kind, u.is_bot AS author_is_bot, p.automation_kind,
+            p.reposted_from,
+            (SELECT COALESCE(ou.display_name, ou.username) FROM users ou WHERE ou.id = (SELECT op.author_id FROM posts op WHERE op.id = p.reposted_from)) AS reposted_from_author_name,
+            (SELECT ou.username FROM users ou WHERE ou.id = (SELECT op.author_id FROM posts op WHERE op.id = p.reposted_from)) AS reposted_from_author_username,
+            p.promoted_live_id, p.pinned_until,
+            (p.ppv_price_yeet IS NULL OR p.ppv_price_yeet = 0 OR p.author_id = $5
+              OR EXISTS(SELECT 1 FROM ppv_unlocks pu WHERE pu.user_id = $5 AND pu.post_id = p.id)) AS is_unlocked,
+            EXISTS(SELECT 1 FROM post_likes pl WHERE pl.post_id = p.id AND pl.user_id = $5) AS is_liked
         FROM posts p JOIN users u ON p.author_id = u.id
         WHERE p.expires_at > NOW() AND p.is_removed = FALSE
           AND p.deleted_at IS NULL AND p.is_adult = TRUE
           AND (cardinality($3::text[]) = 0 OR p.lang = ANY($3) OR p.lang IS NULL OR p.lang = 'und')
           AND (cardinality($4::text[]) = 0 OR u.country_code = ANY($4))
+          AND NOT EXISTS (SELECT 1 FROM user_blocks ub
+                           WHERE (ub.blocker_id = $5 AND ub.blocked_id = u.id)
+                              OR (ub.blocker_id = u.id AND ub.blocked_id = $5))
         ORDER BY (p.pinned_until IS NOT NULL AND p.pinned_until > NOW()) DESC,
                  p.pinned_until DESC NULLS LAST,
                  p.created_at DESC
         LIMIT $1 OFFSET $2"
     )
-    .bind(per_page).bind(offset).bind(&f_langs).bind(&f_countries)
+    .bind(per_page).bind(offset).bind(&f_langs).bind(&f_countries).bind(viewer_id)
     .fetch_all(state.db.pool()).await.map_err(AppError::Database)?;
 
     let total: i64 = sqlx::query_scalar(
         "SELECT COUNT(*) FROM posts p JOIN users u ON p.author_id = u.id
           WHERE p.expires_at > NOW() AND p.deleted_at IS NULL AND p.is_adult = TRUE AND p.is_removed = FALSE
             AND (cardinality($1::text[]) = 0 OR p.lang = ANY($1) OR p.lang IS NULL OR p.lang = 'und')
-            AND (cardinality($2::text[]) = 0 OR u.country_code = ANY($2))"
+            AND (cardinality($2::text[]) = 0 OR u.country_code = ANY($2))
+            AND NOT EXISTS (SELECT 1 FROM user_blocks ub
+                             WHERE (ub.blocker_id = $3 AND ub.blocked_id = u.id)
+                                OR (ub.blocker_id = u.id AND ub.blocked_id = $3))"
     )
-    .bind(&f_langs).bind(&f_countries
-    )
+    .bind(&f_langs).bind(&f_countries).bind(viewer_id)
     .fetch_one(state.db.pool()).await.map_err(AppError::Database)?;
 
     let posts = rows.into_iter().map(row_to_feed_post).collect();

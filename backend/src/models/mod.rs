@@ -66,6 +66,12 @@ pub struct FeedPost {
     pub like_count: i32,
     pub reshare_count: i32,
     pub comment_count: i32,
+    /// Number of reposts (POST /posts/:id/repost).
+    #[serde(default)]
+    pub repost_count: i32,
+    /// `public` or `followers`.
+    #[serde(default)]
+    pub visibility: String,
     pub is_liked: bool,
     pub expires_at: DateTime<Utc>,
     pub created_at: DateTime<Utc>,
@@ -115,6 +121,8 @@ pub struct FeedPost {
 pub struct FeedPostAuthor {
     pub id: Uuid,
     pub wallet_address: Option<String>,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub username: Option<String>,
     pub display_name: Option<String>,
     pub avatar_url: Option<String>,
     /// System account (e.g. the changelog bot) — UI shows a BOT badge.
