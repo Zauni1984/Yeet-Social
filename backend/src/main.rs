@@ -7,7 +7,7 @@ use std::{net::SocketAddr, time::Duration};
 use axum::{extract::{DefaultBodyLimit, State}, http::{header, HeaderName, HeaderValue, Method, StatusCode}, response::IntoResponse, routing::{get, post, delete, patch}, Json, Router};
 use serde_json::json;
 use tower::ServiceBuilder;
-use tower_http::{cors::{AllowOrigin, CorsLayer}, services::ServeDir, timeout::TimeoutLayer, trace::TraceLayer};
+use tower_http::{cors::{AllowOrigin, CorsLayer}, services::ServeDir, trace::TraceLayer};
 use tracing::info;
 use tracing_subscriber::{layer::SubscriberExt, util::SubscriberInitExt, EnvFilter};
 
@@ -331,7 +331,10 @@ fn build_router(state: AppState) -> Router {
         .layer(ServiceBuilder::new()
             .layer(TraceLayer::new_for_http())
             .layer(cors)
-            .layer(TimeoutLayer::new(Duration::from_secs(30))))
+            // 30 s for ordinary requests. Media uploads stream the body into
+            // the handler, so on a slow connection a file within every size
+            // limit was cut off; they get the 10 minutes nginx allows.
+            .layer(axum::middleware::from_fn(request_timeout)))
         .with_state(state)
 }
 
@@ -375,4 +378,19 @@ fn init_tracing() {
         .with(filter)
         .with(tracing_subscriber::fmt::layer())
         .init();
+}
+
+/// Per-request time limit: 30 s, or 600 s for the media upload routes.
+async fn request_timeout(req: axum::extract::Request, next: axum::middleware::Next) -> axum::response::Response {
+    use axum::response::IntoResponse;
+    let path = req.uri().path();
+    let upload = path.starts_with("/api/v1/uploads/")
+        || path == "/api/v1/users/me/avatar" || path == "/api/v1/users/me/cover"
+        || path == "/api/v1/me/age-verification/submit"
+        || (path.starts_with("/api/v1/conversations/") && path.ends_with("/messages/image"));
+    let limit = Duration::from_secs(if upload { 600 } else { 30 });
+    match tokio::time::timeout(limit, next.run(req)).await {
+        Ok(res) => res,
+        Err(_) => axum::http::StatusCode::REQUEST_TIMEOUT.into_response(),
+    }
 }

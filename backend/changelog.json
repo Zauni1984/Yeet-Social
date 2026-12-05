@@ -537,6 +537,15 @@
         "#Scheduling",
         "#Bugfix"
       ]
+    },
+    {
+      "id": "2026-12-05-03-archive-uploads",
+      "text": "Also fixed: archived chats show up in your chat list again (marked \"Archived\") and can be reopened; long audio or video uploads on slow connections are no longer cut off after 30 seconds; \"Mine\" under Permanent Posts shows comment and tip counts; a tip sent in a chat shows its amount at once.",
+      "tags": [
+        "#Messages",
+        "#Uploads",
+        "#Bugfix"
+      ]
     }
   ]
 }

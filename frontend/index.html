@@ -38737,6 +38737,17 @@ info@blocksocial.eu</address>
       else {
         var d = await r.json();
         _conversations = (d && d.data) || [];
+        // Archived chats come from a second call. They were never loaded, so
+        // an archived chat could not be opened or taken out of the archive.
+        try {
+          var ra = await api('/api/v1/conversations?archived=true');
+          if(ra.ok){
+            var da = await ra.json();
+            ((da && da.data) || []).forEach(function(c){
+              if(!_conversations.some(function(x){ return x.id === c.id; })) _conversations.push(c);
+            });
+          }
+        } catch(e){}
       }
     } catch(e){ failMsg = T('common.networkError'); }
     // Always render the list — even on error — so the "+ New" button
@@ -38815,7 +38826,7 @@ info@blocksocial.eu</address>
         : '';
       return '<div data-conv="'+ c.id +'" onclick="openConversation(\''+ c.id +'\')" style="padding:8px 10px;border-radius:8px;cursor:pointer;'+ act +'">'
         + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px">'
-        +   '<b style="font-size:13px;display:inline-flex;align-items:center;gap:6px">'+ dot + icon + escapeHtml(name) +'</b>'
+        +   '<b style="font-size:13px;display:inline-flex;align-items:center;gap:6px'+ (c.archived_at ? ';opacity:.6' : '') +'">'+ dot + icon + escapeHtml(name) + (c.archived_at ? ' <span style="font-size:10px;font-weight:400;color:var(--muted);background:var(--border);border-radius:8px;padding:1px 6px">'+ T('dm.archived') +'</span>' : '') +'</b>'
         +   '<span style="font-size:11px;color:var(--muted)">'+ when +'</span>'
         + '</div>'
         + '</div>';

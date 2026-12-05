@@ -276,7 +276,12 @@ pub async fn send(
         ).await;
     }
 
-    let dto = m.into_dto(conv_id);
+    let mut dto = m.into_dto(conv_id);
+    // A tip message carries its amount right away; it used to arrive as null
+    // until the conversation was reloaded.
+    if dto.tip_amount.is_none() && req.kind == "tip" {
+        dto.tip_amount = req.tip_amount.as_deref().and_then(|a| a.trim().parse::<f64>().ok());
+    }
     // Fan the new message out in real-time. We include the sender so
     // the originating client's other devices catch up too without a
     // server round-trip — they distinguish via sender_id == me.

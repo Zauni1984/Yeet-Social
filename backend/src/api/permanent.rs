@@ -253,9 +253,10 @@ pub async fn get_my_permanent_posts(
             .ok_or_else(|| AppError::NotFound("User not found".into()))?
     };
 
-    let posts = sqlx::query_as::<_, (Uuid, String, Option<String>, String, chrono::DateTime<chrono::Utc>, i64, Option<i32>)>(
+    let posts = sqlx::query_as::<_, (Uuid, String, Option<String>, String, chrono::DateTime<chrono::Utc>, i64, Option<i32>, i64, f64, Option<f64>, bool)>(
         // visibility is the post_visibility ENUM — cast to text (see above).
-        "SELECT id, content, media_url, CASE WHEN COALESCE(visibility::text, 'public') = 'public' THEN 'public' ELSE 'followers' END, created_at, like_count, repost_count
+        "SELECT id, content, media_url, CASE WHEN COALESCE(visibility::text, 'public') = 'public' THEN 'public' ELSE 'followers' END, created_at, like_count, repost_count,
+                comment_count, COALESCE(tip_total_yeet, 0)::float8, CAST(ppv_price_yeet AS DOUBLE PRECISION), is_adult
          FROM posts
          WHERE author_id = $1 AND is_permanent = TRUE
            AND is_removed = FALSE AND deleted_at IS NULL
@@ -271,6 +272,9 @@ pub async fn get_my_permanent_posts(
         "id": p.0, "content": p.1, "media_url": p.2,
         "visibility": p.3, "created_at": p.4,
         "like_count": p.5, "repost_count": p.6, "is_permanent": true,
+        // The card reads these; without them "Mine" showed 0 comments and tips.
+        "comment_count": p.7, "tip_total_yeet": p.8, "ppv_price_yeet": p.9, "is_adult": p.10,
+        "is_unlocked": true,
         "author": { "id": user_id },
     })).collect();
 
