@@ -55,14 +55,14 @@ pub async fn get_profile(
         "SELECT u.id, u.wallet_address, u.display_name, u.bio, u.avatar_url, u.cover_url, u.created_at, u.is_bot, u.country_code,
                 (SELECT COUNT(*) FROM follows WHERE following_id = u.id)::bigint as follower_count,
                 (SELECT COUNT(*) FROM follows WHERE follower_id  = u.id)::bigint as following_count,
-                (SELECT COUNT(*) FROM posts WHERE author_id = u.id)::bigint as post_count,
+                (SELECT COUNT(*) FROM posts WHERE author_id = u.id AND expires_at > NOW() AND is_removed = FALSE AND deleted_at IS NULL)::bigint as post_count,
                 u.age_verified_at, u.age_badge_hidden, u.e2ee_public_key
          FROM users u WHERE u.id = $1::uuid"
     } else {
         "SELECT u.id, u.wallet_address, u.display_name, u.bio, u.avatar_url, u.cover_url, u.created_at, u.is_bot, u.country_code,
                 (SELECT COUNT(*) FROM follows WHERE following_id = u.id)::bigint as follower_count,
                 (SELECT COUNT(*) FROM follows WHERE follower_id  = u.id)::bigint as following_count,
-                (SELECT COUNT(*) FROM posts WHERE author_id = u.id)::bigint as post_count,
+                (SELECT COUNT(*) FROM posts WHERE author_id = u.id AND expires_at > NOW() AND is_removed = FALSE AND deleted_at IS NULL)::bigint as post_count,
                 u.age_verified_at, u.age_badge_hidden, u.e2ee_public_key
          FROM users u WHERE u.wallet_address = $1"
     };
@@ -132,8 +132,8 @@ pub async fn update_profile(
     auth: AuthUser,
     Json(req): Json<UpdateProfileRequest>,
 ) -> AppResult<Json<ApiResponse<()>>> {
-    if let Some(ref n) = req.display_name { if n.len() > 50 { return Err(AppError::Validation("Display name max 50 chars".into())); } }
-    if let Some(ref b) = req.bio { if b.len() > 280 { return Err(AppError::Validation("Bio max 280 chars".into())); } }
+    if let Some(ref n) = req.display_name { if n.chars().count() > 50 { return Err(AppError::Validation("Display name max 50 chars".into())); } }
+    if let Some(ref b) = req.bio { if b.chars().count() > 280 { return Err(AppError::Validation("Bio max 280 chars".into())); } }
     if let Some(ref a) = req.avatar_url { if !a.trim().is_empty() { crate::api::posts::validate_media_url(a)?; } }
     // country: Some("") clears, Some("de") sets "DE", None leaves untouched.
     let country: Option<Option<String>> = match req.country_code.as_deref().map(|c| c.trim().to_ascii_uppercase()) {
@@ -147,7 +147,7 @@ pub async fn update_profile(
     sqlx::query(
         "UPDATE users SET
             display_name  = COALESCE($2, display_name),
-            bio           = COALESCE($3, bio),
+            bio           = CASE WHEN $3::text IS NULL THEN bio ELSE NULLIF($3, '') END,
             avatar_url    = COALESCE($4, avatar_url),
             country_code  = CASE WHEN $5 THEN $6 ELSE country_code END,
             updated_at    = NOW()

@@ -53,7 +53,9 @@ pub async fn update_post_visibility(
         "UPDATE posts SET visibility = $1::post_visibility
          WHERE id = $2 AND author_id = $3 AND is_permanent = TRUE"
     )
-    .bind(&req.visibility)
+    // The API says 'followers'; the enum value is 'followers_only'. Binding
+    // 'followers' made every such request fail with "Invalid value".
+    .bind(if req.visibility == "followers" { "followers_only" } else { "public" })
     .bind(post_id)
     .bind(user_id)
     .execute(state.db.pool())
@@ -209,7 +211,7 @@ pub async fn get_permanent_posts(
         // visibility is the post_visibility ENUM — cast to text or sqlx
         // can't decode it into a Rust String (was a 500 whenever the list
         // was non-empty).
-        "SELECT id, content, media_url, COALESCE(visibility::text, 'public'), created_at, like_count, repost_count
+        "SELECT id, content, media_url, CASE WHEN COALESCE(visibility::text, 'public') = 'public' THEN 'public' ELSE 'followers' END, created_at, like_count, repost_count
          FROM posts WHERE author_id = $1 AND is_permanent = TRUE AND is_removed = FALSE AND deleted_at IS NULL
          AND ($2 = TRUE OR COALESCE(visibility::text, 'public') = 'public')
          AND ($3 = TRUE OR is_adult = FALSE)
@@ -251,9 +253,10 @@ pub async fn get_my_permanent_posts(
             .ok_or_else(|| AppError::NotFound("User not found".into()))?
     };
 
-    let posts = sqlx::query_as::<_, (Uuid, String, Option<String>, String, chrono::DateTime<chrono::Utc>, i64, Option<i32>)>(
+    let posts = sqlx::query_as::<_, (Uuid, String, Option<String>, String, chrono::DateTime<chrono::Utc>, i64, Option<i32>, i64, f64, Option<f64>, bool)>(
         // visibility is the post_visibility ENUM — cast to text (see above).
-        "SELECT id, content, media_url, COALESCE(visibility::text, 'public'), created_at, like_count, repost_count
+        "SELECT id, content, media_url, CASE WHEN COALESCE(visibility::text, 'public') = 'public' THEN 'public' ELSE 'followers' END, created_at, like_count, repost_count,
+                comment_count, COALESCE(tip_total_yeet, 0)::float8, CAST(ppv_price_yeet AS DOUBLE PRECISION), is_adult
          FROM posts
          WHERE author_id = $1 AND is_permanent = TRUE
            AND is_removed = FALSE AND deleted_at IS NULL
@@ -269,6 +272,9 @@ pub async fn get_my_permanent_posts(
         "id": p.0, "content": p.1, "media_url": p.2,
         "visibility": p.3, "created_at": p.4,
         "like_count": p.5, "repost_count": p.6, "is_permanent": true,
+        // The card reads these; without them "Mine" showed 0 comments and tips.
+        "comment_count": p.7, "tip_total_yeet": p.8, "ppv_price_yeet": p.9, "is_adult": p.10,
+        "is_unlocked": true,
         "author": { "id": user_id },
     })).collect();
 

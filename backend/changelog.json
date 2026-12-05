@@ -519,6 +519,33 @@
         "#Images",
         "#Bugfix"
       ]
+    },
+    {
+      "id": "2026-12-05-01-likes-reposts-tips",
+      "text": "A batch of fixes: your likes stay red after a reload and one tap unlikes; repost and tip counters under posts show real numbers; link previews show title and image again; comments are limited to 280 characters with a clear message; clearing your bio works; the 18+ tab shows paid posts you own or bought.",
+      "tags": [
+        "#Feed",
+        "#Profile",
+        "#Bugfix"
+      ]
+    },
+    {
+      "id": "2026-12-05-02-buttons-scheduled",
+      "text": "More fixes: the repost button on posts works; comments open and send on profile pages; the comment count updates right away; scheduled posts are listed under the post box and can be cancelled; a pay-per-view price no longer carries over to your next post; switching between Token Tips, Trending and the tabs shows the right view.",
+      "tags": [
+        "#Feed",
+        "#Scheduling",
+        "#Bugfix"
+      ]
+    },
+    {
+      "id": "2026-12-05-03-archive-uploads",
+      "text": "Also fixed: archived chats show up in your chat list again (marked \"Archived\") and can be reopened; long audio or video uploads on slow connections are no longer cut off after 30 seconds; \"Mine\" under Permanent Posts shows comment and tip counts; a tip sent in a chat shows its amount at once.",
+      "tags": [
+        "#Messages",
+        "#Uploads",
+        "#Bugfix"
+      ]
     }
   ]
 }

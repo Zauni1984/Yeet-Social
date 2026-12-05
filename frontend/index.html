@@ -1294,6 +1294,7 @@ html.ld-on body{overflow:hidden}
       'settings.pushRegistered':'Notifications enabled on this device',
       'settings.pushUnregistered':'Notifications disabled on this device',
       'settings.verifySeed':'Verify recovery phrase',
+      'sched.listTitle':'Scheduled posts','profile.nameRequired':'Please enter a display name.',
       'toast.uploadingImage':'Uploading image...','toast.needText':'Please add some text to your post.',
       'share.gone':'This post is no longer available.','common.close':'Close',
       'auth.age18':'I am at least 18 years old.','auth.age18Required':'YEET Social is for adults only. Please confirm that you are at least 18.',
@@ -1741,6 +1742,7 @@ html.ld-on body{overflow:hidden}
       'settings.pushRegistered':'Benachrichtigungen auf diesem Gerät aktiviert',
       'settings.pushUnregistered':'Benachrichtigungen auf diesem Gerät deaktiviert',
       'settings.verifySeed':'Recovery-Phrase prüfen',
+      'sched.listTitle':'Geplante Beiträge','profile.nameRequired':'Bitte gib einen Anzeigenamen ein.',
       'toast.uploadingImage':'Bild wird hochgeladen...','toast.needText':'Bitte schreibe etwas Text zu deinem Beitrag.',
       'share.gone':'Dieser Beitrag ist nicht mehr verfügbar.','common.close':'Schließen',
       'auth.age18':'Ich bin mindestens 18 Jahre alt.','auth.age18Required':'YEET Social ist nur für Erwachsene. Bitte bestätige, dass du mindestens 18 bist.',
@@ -30480,13 +30482,18 @@ function _buildFeedPostEl(p, opts){
   });
   const el=document.createElement('div');
   el.style.cssText='padding:16px 20px;border-bottom:1px solid var(--border)';
-  el.innerHTML=_promoBanner(p)+_repostBanner(p)+'<div style=display:flex;align-items:center;gap:10px;margin-bottom:10px><div onclick="showProfile(\''+_jsq(authorAddr)+'\')" style="width:40px;height:40px;border-radius:50%;background:var(--card-2);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;overflow:hidden">'+_avatarInner(p.author)+'</div><div><b onclick="showProfile(\''+_jsq(authorAddr)+'\')" style="font-size:14px;cursor:pointer">'+short+'</b>'+((p.author&&p.author.is_bot)?'<span class="bot-badge" title="Bot" aria-label="Bot">BOT</span>':'')+_autoBadge(p)+'<div style=font-size:12px;color:var(--muted)>'+metaTime+'</div></div></div><div style=font-size:15px;line-height:1.6;margin-bottom:12px>'+txt+_liveCtaCard(p)+renderMediaUrl(p)+(p.is_permanent?'<div style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--accent);border:1px solid var(--accent);border-radius:12px;padding:2px 8px;margin:4px 0"><span class="yi yi-pin"></span> '+window.t('post.permanent')+' &bull; '+(p.visibility==='followers'?'<span class="yi yi-user"></span> '+window.t('post.visFollowers'):'<span class="yi yi-globe"></span> '+window.t('post.visPublic'))+'</div>':'')+'</div><div class="post-actions" style="display:flex;align-items:center;position:relative"><button class="like-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:var(--muted)" data-pid="'+(p.id)+'"><span class="like-heart"><span class="yi yi-heart"></span></span> <span class="like-count">'+(p.like_count||0)+'</span></button><button class="comment-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:var(--muted)" data-pid="'+(p.id)+'"><span class="yi yi-chat"></span> <span>'+(p.comment_count||0)+'</span></button>'+(showTip?'<button class="tip-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:#f5a623" data-pid="'+(p.id)+'"><span class="yi yi-gift"></span> <span class="tip-count">'+(p.tip_total_yeet||0)+'</span></button>':'')+''+(showRepost?'<button class="repost-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:var(--muted)" data-pid="'+(p.id)+'" data-reposts="'+(p.repost_count||0)+'" title="'+window.t('post.reshare')+'"><span class="yi yi-repost"></span> <span>'+(p.repost_count||0)+'</span></button>':'')+'<button class="more-btn" data-pid="'+(p.id)+'" data-reposts="'+(p.repost_count||0)+'" style="background:transparent;border:none;outline:none;cursor:pointer;color:var(--muted);font-size:20px;padding:2px 10px;margin-left:auto" title="'+window.t('post.more')+'"><span class="yi yi-more"></span></button></div><div class="comment-section" id="comments-'+p.id+'" style="display:none"><div class="comment-input-row" style="display:none"><textarea class="comment-input" rows="1" placeholder="'+window.t('comments.placeholder')+'" id="cinput-'+p.id+'" style="background:var(--card-2);border:1px solid var(--border-2);border-radius:20px;padding:8px 14px;color:var(--text);font-size:13px;outline:none;resize:none;flex:1;font-family:inherit"></textarea><button class="comment-submit" style="display:none;background:var(--accent);color:var(--on-accent);border:none;border-radius:20px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;margin-left:8px;font-family:inherit" data-pid="'+p.id+'">'+window.t('comments.send')+'</button></div><div class="comments-list" id="clist-'+p.id+'"></div></div>';
+  el.innerHTML=_promoBanner(p)+_repostBanner(p)+'<div style=display:flex;align-items:center;gap:10px;margin-bottom:10px><div onclick="showProfile(\''+_jsq(authorAddr)+'\')" style="width:40px;height:40px;border-radius:50%;background:var(--card-2);border:2px solid var(--border);display:flex;align-items:center;justify-content:center;font-size:18px;cursor:pointer;overflow:hidden">'+_avatarInner(p.author)+'</div><div><b onclick="showProfile(\''+_jsq(authorAddr)+'\')" style="font-size:14px;cursor:pointer">'+short+'</b>'+((p.author&&p.author.is_bot)?'<span class="bot-badge" title="Bot" aria-label="Bot">BOT</span>':'')+_autoBadge(p)+'<div style=font-size:12px;color:var(--muted)>'+metaTime+'</div></div></div><div style=font-size:15px;line-height:1.6;margin-bottom:12px>'+txt+_liveCtaCard(p)+renderMediaUrl(p)+(p.is_permanent?'<div style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:var(--accent);border:1px solid var(--accent);border-radius:12px;padding:2px 8px;margin:4px 0"><span class="yi yi-pin"></span> '+window.t('post.permanent')+' &bull; '+(p.visibility==='followers'?'<span class="yi yi-user"></span> '+window.t('post.visFollowers'):'<span class="yi yi-globe"></span> '+window.t('post.visPublic'))+'</div>':'')+'</div><div class="post-actions" style="display:flex;align-items:center;position:relative"><button class="like-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:var(--muted)" data-pid="'+(p.id)+'"><span class="like-heart"><span class="yi yi-heart"></span></span> <span class="like-count">'+(p.like_count||0)+'</span></button><button class="comment-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:var(--muted)" data-pid="'+(p.id)+'"><span class="yi yi-chat"></span> <span>'+(p.comment_count||0)+'</span></button>'+(showTip?'<button class="tip-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:#f5a623" data-pid="'+(p.id)+'"><span class="yi yi-gift"></span> <span class="tip-count">'+(p.tip_total_yeet||0)+'</span></button>':'')+''+(showRepost?'<button class="repost-btn" style="background:transparent;border:none;outline:none;cursor:pointer;font-size:13px;display:inline-flex;align-items:center;gap:4px;padding:4px 8px;color:var(--muted)" data-pid="'+(p.id)+'" data-reposts="'+(p.repost_count||0)+'" title="'+window.t('post.reshare')+'"><span class="yi yi-repost"></span> <span>'+(p.repost_count||0)+'</span></button>':'')+'<button class="more-btn" data-pid="'+(p.id)+'" data-reposts="'+(p.repost_count||0)+'" style="background:transparent;border:none;outline:none;cursor:pointer;color:var(--muted);font-size:20px;padding:2px 10px;margin-left:auto" title="'+window.t('post.more')+'"><span class="yi yi-more"></span></button></div><div class="comment-section" id="comments-'+p.id+'" style="display:none"><div class="comment-input-row" style="display:none"><textarea class="comment-input" rows="1" maxlength="280" placeholder="'+window.t('comments.placeholder')+'" id="cinput-'+p.id+'" style="background:var(--card-2);border:1px solid var(--border-2);border-radius:20px;padding:8px 14px;color:var(--text);font-size:13px;outline:none;resize:none;flex:1;font-family:inherit"></textarea><button class="comment-submit" style="display:none;background:var(--accent);color:var(--on-accent);border:none;border-radius:20px;padding:8px 14px;font-size:13px;font-weight:700;cursor:pointer;margin-left:8px;font-family:inherit" data-pid="'+p.id+'">'+window.t('comments.send')+'</button></div><div class="comments-list" id="clist-'+p.id+'"></div></div>';
   if(foundUrls.length>0){
     var previewEl=document.createElement('div');
     previewEl.style.cssText='margin:8px 0 4px';
     el.appendChild(previewEl);
     loadLinkPreview(foundUrls[0], previewEl);
   }
+  // Start from the server's like state, so a reload keeps the red heart and
+  // the next tap unlikes instead of counting a second like.
+  if(typeof p.is_liked==='boolean'){ if(!window._liked) window._liked={}; window._liked[p.id]=p.is_liked; if(p.is_liked){ var _lh=el.querySelector('.like-heart'); if(_lh) _lh.style.color='#e0245e'; } }
+  // The repost icon had no handler outside the Trending view.
+  var _rb=el.querySelector('.repost-btn'); if(_rb) _rb.addEventListener('click',function(){ repostPost(p.id, parseInt(this.dataset.reposts,10)||0, this); });
   el.querySelector('.like-btn').addEventListener('click',function(){toggleLike(this,p.id);});
   el.querySelector('.comment-btn').addEventListener('click',function(){toggleComments(this,p.id);});
   el.querySelector('.comment-submit').addEventListener('click',function(){submitComment(this,p.id);});
@@ -30542,6 +30549,8 @@ async function loadPermanentPosts(mode){
   if(!jwt){ showLoginGate(); return; }
   // Leaving any open profile view so the feed column is the target.
   if(typeof _exitProfileView==='function'){ try{ _exitProfileView(); }catch(e){} }
+  if(typeof _hideTipsView==='function'){ try{ _hideTipsView(); }catch(e){} }
+  if(window.YeetAudio&&window.YeetAudio.hideCta) window.YeetAudio.hideCta();
   if(!mode){ try{ mode=localStorage.getItem('yeet_perm_mode')||'all'; }catch(e){ mode='all'; } }
   if(mode!=='mine') mode='all';
   try{ localStorage.setItem('yeet_perm_mode',mode); }catch(e){}
@@ -30971,6 +30980,15 @@ window.waitForEthereum = waitForEthereum;
 
 function openPwaModal(){document.getElementById('pwaModal').classList.add('on')}
 function closePwaModal(e){if(!e||e.target===document.getElementById('pwaModal'))document.getElementById('pwaModal').classList.remove('on')}
+// The browser hands over the install prompt in this event; nothing caught it,
+// so the banner never appeared and the button threw.
+var deferredPrompt=null;
+window.addEventListener('beforeinstallprompt',function(e){
+  e.preventDefault(); deferredPrompt=e;
+  if(window.YEET_ANDROID) return; // already running as the Play app
+  var bn=document.getElementById('pwaBanner'); if(bn) bn.classList.remove('hide');
+  var ib=document.getElementById('pwaInstallBtn'); if(ib) ib.style.display='';
+});
 function triggerPwaInstall(){
   if(deferredPrompt){
     deferredPrompt.prompt();
@@ -30995,10 +31013,13 @@ async function deletePost(id){
     showToast(window.t('post.deleted'));
     // Remove the card in-place so it disappears in whichever view we're in
     // (feed or profile timeline); the comment-section id anchors the card.
-    var cs=document.getElementById('comments-'+id);
-    var card=cs&&cs.parentElement;
-    if(card&&card.parentElement){card.remove();}
-    else if(typeof loadFeed==='function'){loadFeed();}
+    // Every copy: the post may be shown in the profile and in the hidden feed.
+    var removed=0;
+    document.querySelectorAll('[id="comments-'+id+'"]').forEach(function(cs){
+      var card=cs.parentElement;
+      if(card&&card.parentElement){ card.remove(); removed++; }
+    });
+    if(!removed&&typeof loadFeed==='function'){loadFeed();}
   }
   else showToast(window.t('post.deleteFailed', {status: r.status}));
 }
@@ -31706,6 +31727,13 @@ function toggleNav(){
 }
 function setTab(t){
   if(typeof _exitProfileView==='function') _exitProfileView();
+  if(typeof _hideTipsView==='function') _hideTipsView();
+  // Leaving Trending: its dimmed tabs, title and highlighted menu entry stayed.
+  document.querySelectorAll('.tab').forEach(function(x){ x.style.opacity=''; });
+  var _fol=(t.dataset&&t.dataset.tab)==='following';
+  if(typeof _setFeedTitle==='function') _setFeedTitle(_fol?'feed.following':'feed.global');
+  document.querySelectorAll('.nav-link').forEach(function(x){ x.classList.remove('active'); });
+  var _gl=document.querySelector('.nav-link[data-nav="'+(_fol?'following':'global')+'"]'); if(_gl) _gl.classList.add('active');
   document.querySelectorAll('.tab').forEach(x=>x.classList.remove('active'));
   t.classList.add('active');
   // Dispatch on data-tab (labels are translated, so never match on text).
@@ -31835,6 +31863,13 @@ function submitPost(){
         var pw=document.getElementById('imgPreviewWrap');if(pw)pw.style.display='none';
         var vw=document.getElementById('videoPreviewWrap');if(vw)vw.style.display='none';
         if(schedInput){ schedInput.value=''; schedInput.style.display='none'; }
+        // Also drop the pay-per-view price: it used to carry over and made the
+        // next ordinary post a paid one.
+        loadScheduledPosts();
+        window._postIsPPV=false;window._postPPVPrice=null;
+        var spd=document.getElementById('ppvPriceDisplay');if(spd)spd.style.display='none';
+        var spb=document.getElementById('ppvToggleBtn');if(spb)spb.style.color='';
+        var svi=document.getElementById('videoInput');if(svi)svi.value='';
         showToast(window.t('sched.scheduled'),'success');
       } else {
         showToast(window.t('common.error')+': '+((d&&d.error&&d.error.message)||''),'error');
@@ -32599,9 +32634,12 @@ async function saveProfile(){
   var dnVal = document.getElementById('editDisplayName').value.trim();
   var bioVal = document.getElementById('editBio').value.trim();
   if(dnVal.length > 50 || bioVal.length > 280){ showToast(window.t('profile.tooLong')); return; }
+  // An empty name cannot be saved (the server keeps the old one); say so
+  // instead of reporting success.
+  if(!dnVal){ showToast(window.t('profile.nameRequired'),'error'); return; }
   var body = {
     display_name: dnVal || null,
-    bio: bioVal || null,
+    bio: bioVal, // '' clears the bio (the server keeps it only when the field is absent)
     avatar_url: document.getElementById('editAvatarUrl').value.trim() || null
   };
   try{
@@ -32825,8 +32863,11 @@ window.toggleBlockProfile = toggleBlockProfile;
 function loadLinkPreview(url, container) {
   // Show skeleton first
   container.innerHTML = '<div style="border:1px solid var(--border-2);border-radius:12px;padding:12px;background:var(--bg-2);display:flex;align-items:center;gap:8px"><span style="color:var(--dim);font-size:12px"><span class="yi yi-link"></span> '+window.t('link.loading')+'</span></div>';
-  fetch('/api/v1/link-preview?url=' + encodeURIComponent(url))
-    .then(function(r){ return r.json(); })
+  // The endpoint needs a login (it fetches third-party pages). Without the
+  // token every preview came back 401 and rendered as a bare domain card.
+  var _lpJwt = localStorage.getItem('yeet_jwt');
+  fetch('/api/v1/link-preview?url=' + encodeURIComponent(url), { headers: _lpJwt ? { Authorization: 'Bearer ' + _lpJwt } : {} })
+    .then(function(r){ if(!r.ok) throw new Error('preview'); return r.json(); })
     .then(function(data){
       var title = data.title || '';
       var desc = data.description || '';
@@ -32965,6 +33006,7 @@ var faceStream=null;
 //      uploaded image, so the downstream success path is identical.
 async function check18Plus(){
   if(typeof _exitProfileView==='function') _exitProfileView();
+  if(typeof _hideTipsView==='function') _hideTipsView();
   var jwt=localStorage.getItem('yeet_jwt');
   if(!jwt){ showLoginGate(); return; }
   var s=JSON.parse(localStorage.getItem('yeet_settings')||'{}');
@@ -33457,6 +33499,7 @@ function wireComposerImageHotpaths(){
   });
 }
 document.addEventListener('DOMContentLoaded', wireComposerImageHotpaths);
+document.addEventListener('DOMContentLoaded', function(){ if(localStorage.getItem('yeet_jwt') && typeof loadScheduledPosts==='function') loadScheduledPosts(); });
 // Also wire when the composer is dynamically re-rendered (it isn't
 // today, but defensive in case loadFeed swaps it).
 setTimeout(wireComposerImageHotpaths, 1500);
@@ -33830,17 +33873,24 @@ window.toggleScheduleUI = toggleScheduleUI;
 // ── SCHEDULED POSTS LIST (own profile) ─────────────────────────────────────
 function loadScheduledPosts(){
   var jwt = localStorage.getItem('yeet_jwt') || '';
-  if(!jwt){ showToast(window.t('common.pleaseLogin'),'error'); return; }
+  if(!jwt) return;
   fetch('/api/v1/scheduled-posts/mine',{headers:{'Authorization':'Bearer '+jwt}})
     .then(function(r){ return r.json(); })
     .then(function(d){
+      // The list had no place in the page (its container id existed nowhere),
+      // so a scheduled post could neither be seen nor cancelled. It now sits
+      // under the composer and only shows while something is scheduled.
       var box = document.getElementById('schedListBox');
-      if(!box) return;
-      if(!d || !d.success || !d.data || !d.data.length){
-        box.innerHTML = '<div style="color:var(--muted);padding:12px;font-size:13px">'+window.t('sched.none')+'</div>';
-        return;
+      if(!box){
+        var comp = document.querySelector('.composer');
+        if(!comp) return;
+        box = document.createElement('div'); box.id = 'schedListBox';
+        box.style.cssText = 'border-bottom:1px solid var(--border)';
+        comp.after(box);
       }
-      var html = '';
+      if(!d || !d.success || !d.data || !d.data.length){ box.innerHTML = ''; box.style.display = 'none'; return; }
+      box.style.display = '';
+      var html = '<div style="padding:10px 12px 0;font-size:11px;font-weight:700;color:var(--muted);text-transform:uppercase;letter-spacing:1px"><span class="yi yi-calendar"></span> '+window.t('sched.listTitle')+'</div>';
       for(var i=0;i<d.data.length;i++){
         var p = d.data[i];
         var when = new Date(p.publish_at);
@@ -34389,14 +34439,22 @@ function renderMediaUrl(p) {
 }
 
 
-function repostPost(postId, currentReposts) {
+function repostPost(postId, currentReposts, btn) {
   var jwt = localStorage.getItem('yeet_jwt');
   if (!jwt) { showToast(window.t('common.pleaseLogin'), 'error'); return; }
   if (currentReposts >= 1) { showToast(window.t('toast.maxRepost'), 'error'); return; }
   fetch('/api/v1/posts/' + postId + '/repost', {
     method: 'POST', headers: {'Authorization': 'Bearer ' + jwt}
   }).then(function(r){return r.json();}).then(function(d){
-    if (d.success) { showToast(window.t('toast.repostSuccess'), 'success'); loadFeed(); }
+    if (d.success) {
+      showToast(window.t('toast.repostSuccess'), 'success');
+      // Count up on the card. Reload only the global feed (where the repost
+      // appears); reloading it from any other view replaced that view's list.
+      if (btn) { btn.dataset.reposts = String((currentReposts||0)+1); window._bumpCount && window._bumpCount(btn); }
+      var gl = document.querySelector('.nav-link[data-nav="global"]');
+      var pv = document.getElementById('profileView');
+      if (gl && gl.classList.contains('active') && !(pv && pv.style.display !== 'none' && pv.offsetParent)) loadFeed();
+    }
     else showToast((d.error && d.error.message) || window.t('common.error'), 'error');
   }).catch(function(){ showToast(window.t('common.networkError'), 'error'); });
 }
@@ -35134,8 +35192,27 @@ function showExternalLinkWarning(e,url){
       showToast(window.t('common.networkError'),'error');
     }
   }
+  // The same post can be in the page twice (e.g. a profile timeline while the
+  // feed is only hidden), so both cards share their element ids. Look inside
+  // the clicked card first; getElementById would return the hidden one.
+  function _inCard(btn, elId){
+    var n=btn;
+    while(n && n!==document.body){
+      var f=n.querySelector ? n.querySelector('[id="'+elId+'"]') : null;
+      if(f) return f;
+      n=n.parentElement;
+    }
+    return document.getElementById(elId);
+  }
+  // Count up the number shown on an action button (its numeric span; the
+  // button also holds an icon and a screen-reader label).
+  function _bumpCount(btn){
+    var sp=Array.prototype.filter.call(btn.querySelectorAll('span'),function(x){ return /^\d+$/.test(x.textContent.trim()); })[0];
+    if(sp) sp.textContent=String((parseInt(sp.textContent,10)||0)+1);
+  }
+  window._bumpCount=_bumpCount;
   function toggleComments(btn,id){
-    var section=document.getElementById('comments-'+id);
+    var section=_inCard(btn,'comments-'+id);
     if(!section)return;
     if(section.style.display==='block'){
       section.style.display='none';
@@ -35145,7 +35222,7 @@ function showExternalLinkWarning(e,url){
       section.style.display='block';
       var row=section.querySelector('.comment-input-row');if(row)row.style.display='flex';
       var sub=section.parentElement.querySelector('.comment-submit');if(sub)sub.style.display='';
-      var inp=document.getElementById('cinput-'+id);
+      var inp=_inCard(btn,'cinput-'+id);
       if(inp)inp.focus();
       loadComments(id);
     }
@@ -35153,7 +35230,7 @@ function showExternalLinkWarning(e,url){
   async function submitComment(btn,id){
     var jwt=localStorage.getItem('yeet_jwt');
     if(!jwt){openWalletModal();return;}
-    var inp=document.getElementById('cinput-'+id);
+    var inp=_inCard(btn,'cinput-'+id);
     if(!inp||!inp.value.trim())return;
     var content=inp.value.trim();
     btn.disabled=true;
@@ -35170,8 +35247,10 @@ function showExternalLinkWarning(e,url){
         btn.disabled=false;
         return;
       }
-      if(!r.ok){showToast(window.t('toast.commentFailed'),'error');btn.disabled=false;return;}
+      if(!r.ok){ var ce=await r.json().catch(function(){return {};}); showToast(window.t('toast.commentFailed')+((ce.error&&ce.error.message)?': '+ce.error.message:''),'error');btn.disabled=false;return;}
       inp.value='';
+      var _cb=btn.closest('div') && (function(n){ while(n&&n!==document.body){ var c=n.querySelector&&n.querySelector('.comment-btn'); if(c) return c; n=n.parentElement; } return null; })(btn);
+      if(_cb) _bumpCount(_cb);
       loadComments(id);
       showToast(window.t('toast.commentPosted'),'success');
     }catch(e){showToast(window.t('common.networkError'),'error');}
@@ -35179,8 +35258,10 @@ function showExternalLinkWarning(e,url){
   }
   async function loadComments(id){
     var jwt=localStorage.getItem('yeet_jwt')||'';
-    var list=document.getElementById('clist-'+id);
-    if(!list)return;
+    var lists=document.querySelectorAll('[id="clist-'+id+'"]');
+    if(!lists.length)return;
+    // One setter for every copy of this post's comment list on the page.
+    var list={ set innerHTML(v){ lists.forEach(function(l){ l.innerHTML=v; }); } };
     try{
       var r=await fetch('/api/v1/posts/'+id+'/comments',{headers: jwt ? {'Authorization':'Bearer '+jwt} : {}});
       var d=await r.json();
@@ -38656,6 +38737,17 @@ info@blocksocial.eu</address>
       else {
         var d = await r.json();
         _conversations = (d && d.data) || [];
+        // Archived chats come from a second call. They were never loaded, so
+        // an archived chat could not be opened or taken out of the archive.
+        try {
+          var ra = await api('/api/v1/conversations?archived=true');
+          if(ra.ok){
+            var da = await ra.json();
+            ((da && da.data) || []).forEach(function(c){
+              if(!_conversations.some(function(x){ return x.id === c.id; })) _conversations.push(c);
+            });
+          }
+        } catch(e){}
       }
     } catch(e){ failMsg = T('common.networkError'); }
     // Always render the list — even on error — so the "+ New" button
@@ -38734,7 +38826,7 @@ info@blocksocial.eu</address>
         : '';
       return '<div data-conv="'+ c.id +'" onclick="openConversation(\''+ c.id +'\')" style="padding:8px 10px;border-radius:8px;cursor:pointer;'+ act +'">'
         + '<div style="display:flex;justify-content:space-between;align-items:center;gap:6px">'
-        +   '<b style="font-size:13px;display:inline-flex;align-items:center;gap:6px">'+ dot + icon + escapeHtml(name) +'</b>'
+        +   '<b style="font-size:13px;display:inline-flex;align-items:center;gap:6px'+ (c.archived_at ? ';opacity:.6' : '') +'">'+ dot + icon + escapeHtml(name) + (c.archived_at ? ' <span style="font-size:10px;font-weight:400;color:var(--muted);background:var(--border);border-radius:8px;padding:1px 6px">'+ T('dm.archived') +'</span>' : '') +'</b>'
         +   '<span style="font-size:11px;color:var(--muted)">'+ when +'</span>'
         + '</div>'
         + '</div>';
