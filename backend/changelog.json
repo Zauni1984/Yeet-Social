@@ -528,6 +528,15 @@
         "#Profile",
         "#Bugfix"
       ]
+    },
+    {
+      "id": "2026-12-05-02-buttons-scheduled",
+      "text": "More fixes: the repost button on posts works; comments open and send on profile pages; the comment count updates right away; scheduled posts are listed under the post box and can be cancelled; a pay-per-view price no longer carries over to your next post; switching between Token Tips, Trending and the tabs shows the right view.",
+      "tags": [
+        "#Feed",
+        "#Scheduling",
+        "#Bugfix"
+      ]
     }
   ]
 }
