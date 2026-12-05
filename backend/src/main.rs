@@ -46,6 +46,7 @@ async fn main() {
     tokio::spawn(services::batch_rewards::start_message_cleanup_job(state.clone()));
     tokio::spawn(services::batch_rewards::start_scheduled_publish_job(state.clone()));
     tokio::spawn(services::batch_rewards::start_lives_sweep_job(state.clone()));
+    tokio::spawn(api::live_media::start_stale_job(state.clone()));
     // NOTE→YEET swap watcher — idle until SWAP_ENABLED + NOTE_RPC_URL are set.
     tokio::spawn(services::note_swap::start_swap_watcher(state.clone()));
     tokio::spawn(services::translate::start_lang_sweep(state.clone()));
@@ -164,6 +165,8 @@ fn build_router(state: AppState) -> Router {
         .route("/api/v1/lives/:id/promotion", get(api::lives::get_promotion))
         .route("/api/v1/lives/:id/viewer-token", post(api::lives::viewer_token))
         .route("/api/v1/lives/config",       get(api::lives::live_config_status))
+        .route("/api/v1/lives/:id/segments", post(api::live_media::upload_segment).layer(DefaultBodyLimit::max(api::live_media::SEGMENT_MAX_BYTES)))
+        .route("/api/v1/lives/:id/playlist", get(api::live_media::playlist))
         // Scheduled posts
         .route("/api/v1/scheduled-posts",       post(api::scheduled_posts::create))
         .route("/api/v1/scheduled-posts/mine",  get(api::scheduled_posts::list_mine))

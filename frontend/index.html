@@ -1294,6 +1294,7 @@ html.ld-on body{overflow:hidden}
       'settings.pushRegistered':'Notifications enabled on this device',
       'settings.pushUnregistered':'Notifications disabled on this device',
       'settings.verifySeed':'Verify recovery phrase',
+      'live.noRecorder':'This browser cannot record video for a live stream.','live.noPermission':'Camera and microphone access is needed to go live.','live.starting':'Starting…','live.onAir':'You are live','live.badConnection':'Weak connection: viewers may see interruptions.','live.ended':'This live has ended.','live.buffering':'Loading…','live.watching':'Live','live.tapForSound':'Tap for sound','live.unsupported':'This browser cannot play this live stream.','live.waitingHost':'Waiting for the host…','live.connecting':'Connecting…',
       'sched.listTitle':'Scheduled posts','profile.nameRequired':'Please enter a display name.',
       'toast.uploadingImage':'Uploading image...','toast.needText':'Please add some text to your post.',
       'share.gone':'This post is no longer available.','common.close':'Close',
@@ -1742,6 +1743,7 @@ html.ld-on body{overflow:hidden}
       'settings.pushRegistered':'Benachrichtigungen auf diesem Gerät aktiviert',
       'settings.pushUnregistered':'Benachrichtigungen auf diesem Gerät deaktiviert',
       'settings.verifySeed':'Recovery-Phrase prüfen',
+      'live.noRecorder':'Dieser Browser kann kein Video für einen Live-Stream aufnehmen.','live.noPermission':'Für den Live-Stream wird Zugriff auf Kamera und Mikrofon benötigt.','live.starting':'Startet…','live.onAir':'Du bist live','live.badConnection':'Schwache Verbindung: Zuschauer sehen möglicherweise Unterbrechungen.','live.ended':'Dieser Live-Stream ist beendet.','live.buffering':'Lädt…','live.watching':'Live','live.tapForSound':'Für Ton antippen','live.unsupported':'Dieser Browser kann diesen Live-Stream nicht abspielen.','live.waitingHost':'Warten auf den Host…','live.connecting':'Verbinden…',
       'sched.listTitle':'Geplante Beiträge','profile.nameRequired':'Bitte gib einen Anzeigenamen ein.',
       'toast.uploadingImage':'Bild wird hochgeladen...','toast.needText':'Bitte schreibe etwas Text zu deinem Beitrag.',
       'share.gone':'Dieser Beitrag ist nicht mehr verfügbar.','common.close':'Schließen',
@@ -34199,7 +34201,8 @@ function openLiveViewer(liveId, asHost, hostToken){
 
   // Host got their token from startLive; viewers ask the server.
   if(asHost){
-    if(hostToken && hostToken.token){ _attachLive(hostToken); }
+    if(hostToken && hostToken.mode === 'builtin'){ _builtinBroadcast(liveId); }
+    else if(hostToken && hostToken.token){ _attachLive(hostToken); }
     else { _setLiveStatus(window.t('live.placeholder')); }
     return;
   }
@@ -34212,8 +34215,9 @@ function openLiveViewer(liveId, asHost, hostToken){
   });
   fetch('/api/v1/lives/'+encodeURIComponent(liveId)+'/viewer-token',{method:'POST',headers:headers})
     .then(function(r){return r.json();}).then(function(d){
-      if(d && d.success){ _attachLive(d.data); }
-      else { _setLiveStatus(window.t('live.placeholder')); }
+      if(d && d.success && d.data && d.data.mode === 'builtin'){ _builtinWatch(liveId); }
+      else if(d && d.success){ _attachLive(d.data); }
+      else { _setLiveStatus((d && d.error && d.error.message) || window.t('live.placeholder')); }
     }).catch(function(){ _setLiveStatus(window.t('live.placeholder')); });
 }
 window.openLiveViewer = openLiveViewer;
@@ -34287,7 +34291,196 @@ async function _attachLive(tok){
   }
 }
 
+// ── Built-in live mode ─────────────────────────────────────────────────────
+// No media server and no extra software: the host's browser records the
+// camera in short, self-contained segments and uploads them; viewers fetch a
+// playlist and play the segments one after the other. A few seconds behind
+// real time. Server side: backend/src/api/live_media.rs.
+var LIVE_SEGMENT_MS = 4000;
+var _builtinLive = null; // { kind:'host'|'viewer', stop:function }
+
+function _liveRecorderMime(){
+  if(!window.MediaRecorder) return null;
+  // MP4 first: every current browser can play it back. WebM is the fallback
+  // for browsers that cannot record MP4.
+  var c = ['video/mp4;codecs=avc1.42E01E,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'];
+  for(var i=0;i<c.length;i++){ try{ if(MediaRecorder.isTypeSupported(c[i])) return c[i]; }catch(e){} }
+  return null;
+}
+
+async function _builtinBroadcast(liveId){
+  var mime = _liveRecorderMime();
+  if(!mime || !navigator.mediaDevices || !navigator.mediaDevices.getUserMedia){
+    _setLiveStatus(window.t('live.noRecorder')); return;
+  }
+  var stream;
+  try{
+    stream = await navigator.mediaDevices.getUserMedia({
+      video:{ width:{ideal:1280}, height:{ideal:720}, frameRate:{ideal:24}, facingMode:'user' },
+      audio:{ echoCancellation:true, noiseSuppression:true }
+    });
+  }catch(e){ _setLiveStatus(window.t('live.noPermission')); return; }
+  var box = document.getElementById('liveRemote');
+  if(!box){ stream.getTracks().forEach(function(t){ t.stop(); }); return; }
+  var preview = document.createElement('video');
+  preview.autoplay = true; preview.muted = true; preview.playsInline = true;
+  preview.style.cssText = 'max-width:100%;max-height:100%;transform:scaleX(-1)';
+  preview.srcObject = stream;
+  box.innerHTML = ''; box.appendChild(preview);
+
+  var jwt = localStorage.getItem('yeet_jwt') || '';
+  var seq = 0, stopped = false, current = null, queue = [], sending = false, failures = 0, timer = null;
+
+  function send(){
+    if(sending || !queue.length) return;
+    // The stream must not fall further behind than a few segments: on a bad
+    // connection drop the oldest waiting ones.
+    while(queue.length > 3) queue.shift();
+    var item = queue.shift(); sending = true;
+    fetch('/api/v1/lives/'+encodeURIComponent(liveId)+'/segments?seq='+item.seq+'&dur='+item.dur,{
+      method:'POST', headers:{'Authorization':'Bearer '+jwt,'Content-Type':item.blob.type || 'video/mp4'}, body:item.blob
+    }).then(async function(r){
+      sending = false;
+      if(r.ok){ failures = 0; _setLiveStatus(window.t('live.onAir')); send(); return; }
+      var d = await r.json().catch(function(){ return {}; });
+      var msg = (d.error && d.error.message) || '';
+      // The server ended the live (time limit, or it was ended elsewhere).
+      if(msg.indexOf('LIVE_NOT_RUNNING') !== -1 || r.status === 404){ stop(); _setLiveStatus(window.t('live.ended')); return; }
+      if(++failures >= 5) _setLiveStatus(window.t('live.badConnection'));
+      send();
+    }).catch(function(){ sending = false; if(++failures >= 5) _setLiveStatus(window.t('live.badConnection')); setTimeout(send, 1000); });
+  }
+
+  // One recorder per segment: every file then starts with its own header and
+  // a key frame, so a viewer can join at any segment. The next recorder
+  // starts before the previous one stops, so nothing is lost in between.
+  function startRecorder(){
+    if(stopped) return null;
+    var rec, chunks = [], t0 = Date.now(), mySeq = seq++;
+    try{ rec = new MediaRecorder(stream, { mimeType:mime, videoBitsPerSecond:1000000, audioBitsPerSecond:64000 }); }
+    catch(e){ _setLiveStatus(window.t('live.noRecorder')); return null; }
+    rec.ondataavailable = function(ev){ if(ev.data && ev.data.size) chunks.push(ev.data); };
+    rec.onstop = function(){
+      if(!chunks.length) return;
+      queue.push({ seq:mySeq, dur:Math.max(500, Date.now()-t0), blob:new Blob(chunks, {type:mime.split(';')[0]}) });
+      send();
+    };
+    rec.start();
+    return rec;
+  }
+  function rotate(){
+    if(stopped) return;
+    var prev = current;
+    current = startRecorder();
+    if(prev && prev.state !== 'inactive'){ try{ prev.stop(); }catch(e){} }
+  }
+  function stop(){
+    if(stopped) return; stopped = true;
+    if(timer) clearInterval(timer);
+    if(current && current.state !== 'inactive'){ try{ current.stop(); }catch(e){} }
+    stream.getTracks().forEach(function(t){ t.stop(); });
+  }
+  current = startRecorder();
+  timer = setInterval(rotate, LIVE_SEGMENT_MS);
+  _setLiveStatus(window.t('live.starting'));
+  _builtinLive = { kind:'host', stop:stop, stream:stream };
+}
+
+function _builtinWatch(liveId){
+  var box = document.getElementById('liveRemote'); if(!box) return;
+  var video = document.createElement('video');
+  video.autoplay = true; video.playsInline = true; video.controls = false;
+  video.style.cssText = 'max-width:100%;max-height:100%;background:#000';
+  // The last frame stays visible underneath while the next segment loads.
+  var still = document.createElement('canvas');
+  still.style.cssText = 'position:absolute;max-width:100%;max-height:100%';
+  var holder = document.createElement('div');
+  holder.style.cssText = 'position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center';
+  video.style.position = 'relative';
+  holder.appendChild(still); holder.appendChild(video);
+  box.innerHTML = ''; box.appendChild(holder);
+
+  var jwt = localStorage.getItem('yeet_jwt') || '';
+  var headers = jwt ? {'Authorization':'Bearer '+jwt} : {};
+  var stopped = false, lastSeq = -1, ready = [], playing = false, poll = null, loading = {}, misses = 0, urls = [];
+
+  function next(){
+    if(stopped) return;
+    if(!ready.length){ playing = false; _setLiveStatus(window.t('live.buffering')); return; }
+    var item = ready.shift(); playing = true;
+    try{ still.width = video.videoWidth; still.height = video.videoHeight; if(video.videoWidth) still.getContext('2d').drawImage(video, 0, 0); }catch(e){}
+    video.src = item.url;
+    var pr = video.play();
+    if(pr && pr.catch) pr.catch(function(){
+      // Sound needs a tap in some browsers: start muted and offer to unmute.
+      video.muted = true; video.play().catch(function(){});
+      _setLiveStatus(window.t('live.tapForSound'));
+      holder.onclick = function(){ video.muted = false; holder.onclick = null; _setLiveStatus(window.t('live.watching')); };
+    });
+    if(!video.muted) _setLiveStatus(window.t('live.watching'));
+    // Old object URLs are released a little later, once nothing shows them.
+    urls.push(item.url); while(urls.length > 3){ URL.revokeObjectURL(urls.shift()); }
+  }
+  video.addEventListener('ended', next);
+  video.addEventListener('error', function(){
+    if(video.error && video.error.code === 4 && lastSeq <= 1){ _setLiveStatus(window.t('live.unsupported')); }
+    next();
+  });
+
+  function fetchSegment(seg){
+    if(loading[seg.seq]) return; loading[seg.seq] = true;
+    fetch(seg.url).then(function(r){ if(!r.ok) throw new Error('segment'); return r.blob(); }).then(function(b){
+      if(stopped) return;
+      ready.push({ seq:seg.seq, url:URL.createObjectURL(b) });
+      ready.sort(function(a, c){ return a.seq - c.seq; });
+      // Stay near the live edge: if playback fell behind, skip ahead.
+      while(ready.length > 3){ URL.revokeObjectURL(ready.shift().url); }
+      if(!playing) next();
+    }).catch(function(){});
+  }
+  function tick(){
+    if(stopped) return;
+    fetch('/api/v1/lives/'+encodeURIComponent(liveId)+'/playlist',{headers:headers})
+      .then(function(r){ return r.json().then(function(d){ return { ok:r.ok, d:d }; }); })
+      .then(function(res){
+        if(stopped) return;
+        if(!res.ok || !res.d.success){
+          var m = (res.d.error && res.d.error.message) || '';
+          _setLiveStatus(m.indexOf('STORE_NO_ADULT') !== -1 || m.indexOf('Age verification') !== -1 ? m : window.t('common.error'));
+          return;
+        }
+        var pl = res.d.data;
+        if(pl.status !== 'live'){ stop(); _setLiveStatus(window.t('live.ended')); return; }
+        var segs = pl.segments || [];
+        if(pl.mime && video.canPlayType && !video.canPlayType(pl.mime)){ stop(); _setLiveStatus(window.t('live.unsupported')); return; }
+        if(!segs.length){ _setLiveStatus(window.t('live.waitingHost')); return; }
+        // A new viewer starts with the newest two segments, not the backlog.
+        if(lastSeq < 0) lastSeq = segs[Math.max(0, segs.length - 2)].seq - 1;
+        var fresh = segs.filter(function(x){ return x.seq > lastSeq; });
+        if(!fresh.length){ if(++misses > 8 && !playing) _setLiveStatus(window.t('live.waitingHost')); return; }
+        misses = 0;
+        fresh.forEach(function(x){ lastSeq = Math.max(lastSeq, x.seq); fetchSegment(x); });
+      }).catch(function(){});
+  }
+  function stop(){
+    if(stopped) return; stopped = true;
+    if(poll) clearInterval(poll);
+    try{ video.pause(); }catch(e){}
+    urls.concat(ready.map(function(x){ return x.url; })).forEach(function(u){ try{ URL.revokeObjectURL(u); }catch(e){} });
+  }
+  _setLiveStatus(window.t('live.connecting'));
+  tick(); poll = setInterval(tick, 2000);
+  _builtinLive = { kind:'viewer', stop:stop };
+}
+
 function toggleLiveMute(){
+  if(_builtinLive && _builtinLive.kind === 'host'){
+    var at = _builtinLive.stream.getAudioTracks()[0]; if(!at) return;
+    at.enabled = !at.enabled;
+    var b1 = document.getElementById('liveMuteBtn');
+    if(b1) b1.innerHTML = at.enabled ? '<span class="yi yi-mic"></span> Mute' : '<span class="yi yi-micoff"></span> Muted';
+    return;
+  }
   var room = _liveSession.room; if(!room) return;
   var lp = room.localParticipant;
   var enabled = lp.isMicrophoneEnabled;
@@ -34296,6 +34489,13 @@ function toggleLiveMute(){
   if(btn) btn.innerHTML = enabled ? '<span class="yi yi-micoff"></span> Muted' : '<span class="yi yi-mic"></span> Mute';
 }
 function toggleLiveCam(){
+  if(_builtinLive && _builtinLive.kind === 'host'){
+    var vt = _builtinLive.stream.getVideoTracks()[0]; if(!vt) return;
+    vt.enabled = !vt.enabled;
+    var b2 = document.getElementById('liveCamBtn');
+    if(b2) b2.innerHTML = vt.enabled ? '<span class="yi yi-camera"></span> Camera' : '<span class="yi yi-camoff"></span> Camera off';
+    return;
+  }
   var room = _liveSession.room; if(!room) return;
   var lp = room.localParticipant;
   var enabled = lp.isCameraEnabled;
@@ -34314,6 +34514,7 @@ function closeLiveViewer(){
   if(_liveSession.room){
     try { _liveSession.room.disconnect(); } catch(e){}
   }
+  if(_builtinLive){ try { _builtinLive.stop(); } catch(e){} _builtinLive = null; }
   _liveSession = { room: null, liveId: null, asHost: false };
   // Only viewers decrement the counter — the host's "end" path is the
   // /end endpoint which closes the broadcast entirely.
