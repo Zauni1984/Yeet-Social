@@ -519,6 +519,15 @@
         "#Images",
         "#Bugfix"
       ]
+    },
+    {
+      "id": "2026-12-05-01-likes-reposts-tips",
+      "text": "A batch of fixes: your likes stay red after a reload and one tap unlikes; repost and tip counters under posts show real numbers; link previews show title and image again; comments are limited to 280 characters with a clear message; clearing your bio works; the 18+ tab shows paid posts you own or bought.",
+      "tags": [
+        "#Feed",
+        "#Profile",
+        "#Bugfix"
+      ]
     }
   ]
 }

@@ -103,6 +103,14 @@ pub(crate) async fn send_tip_tx(
     .await
     .map_err(AppError::Database)?;
 
+    // Keep the post's tip total in step: the feed reads posts.tip_total_yeet,
+    // and nothing ever wrote it, so the tip button always showed 0.
+    if let (TipKind::Tip, Some(pid)) = (&kind, post_id) {
+        sqlx::query("UPDATE posts SET tip_total_yeet = COALESCE(tip_total_yeet, 0) + $1 WHERE id = $2")
+            .bind(amount_val).bind(pid)
+            .execute(&mut **tx).await.map_err(AppError::Database)?;
+    }
+
     let fee_source = match kind { TipKind::Tip => "tip", TipKind::PayPerView => "ppv" };
     sqlx::query(
         "INSERT INTO fee_ledger (source_type, source_id, gross_amount, fee_amount, creator_amount)

@@ -106,7 +106,7 @@ pub async fn holder(
     let (balance_wei, tx_count) = row.unwrap_or(("0".to_string(), 0));
     let rank: Option<i64> = sqlx::query_scalar(
         "SELECT COUNT(*)::bigint + 1 FROM token_holders
-          WHERE balance > (SELECT COALESCE(balance,0) FROM token_holders WHERE address = $1)
+          WHERE balance > COALESCE((SELECT balance FROM token_holders WHERE address = $1), 0)
             AND balance > 0"
     )
     .bind(&address)
