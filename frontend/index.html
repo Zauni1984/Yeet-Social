@@ -34165,6 +34165,11 @@ window.openPromoteLive = openPromoteLive;
 // hasn't finished loading.
 var _liveSession = { room: null, liveId: null, asHost: false };
 
+// Tips and viewer number in the live header; refreshed while the live runs.
+function _setLiveMeta(tips, viewers){
+  var m = document.getElementById('liveViewerMeta'); if(!m) return;
+  m.innerHTML = '<span class="yi yi-fire"></span> '+(Number(tips)||0).toFixed(2)+' YEET &middot; '+(parseInt(viewers,10)||0)+' '+window.t('live.viewers');
+}
 function openLiveViewer(liveId, asHost, hostToken){
   var existing = document.getElementById('liveViewer'); if(existing) existing.remove();
   var modal = document.createElement('div');
@@ -34196,8 +34201,7 @@ function openLiveViewer(liveId, asHost, hostToken){
     if(!d || !d.success) return;
     var l = d.data;
     var t = document.getElementById('liveViewerTitle'); if(t) t.textContent = l.title;
-    var m = document.getElementById('liveViewerMeta'); if(m)
-      m.innerHTML = '<span class="yi yi-fire"></span> '+(l.tip_total_yeet||0).toFixed(2)+' YEET &middot; '+(l.viewer_count||0)+' '+window.t('live.viewers');
+    _setLiveMeta(l.tip_total_yeet, l.viewer_count);
   });
 
   // Host got their token from startLive; viewers ask the server.
@@ -34342,7 +34346,13 @@ async function _builtinBroadcast(liveId){
       method:'POST', headers:{'Authorization':'Bearer '+jwt,'Content-Type':item.blob.type || 'video/mp4'}, body:item.blob
     }).then(async function(r){
       sending = false;
-      if(r.ok){ failures = 0; _setLiveStatus(window.t('live.onAir')); send(); return; }
+      if(r.ok){
+        failures = 0; _setLiveStatus(window.t('live.onAir')); send();
+        // Keep the host's tip and viewer numbers current, once per segment.
+        fetch('/api/v1/lives/'+encodeURIComponent(liveId)).then(function(x){ return x.json(); })
+          .then(function(x){ if(x && x.success && x.data) _setLiveMeta(x.data.tip_total_yeet, x.data.viewer_count); }).catch(function(){});
+        return;
+      }
       var d = await r.json().catch(function(){ return {}; });
       var msg = (d.error && d.error.message) || '';
       // The server ended the live (time limit, or it was ended elsewhere).
@@ -34451,6 +34461,7 @@ function _builtinWatch(liveId){
           return;
         }
         var pl = res.d.data;
+        _setLiveMeta(pl.tip_total_yeet, pl.viewer_count);
         if(pl.status !== 'live'){ stop(); _setLiveStatus(window.t('live.ended')); return; }
         var segs = pl.segments || [];
         if(pl.mime && video.canPlayType && !video.canPlayType(pl.mime)){ stop(); _setLiveStatus(window.t('live.unsupported')); return; }

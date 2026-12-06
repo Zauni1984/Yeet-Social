@@ -32,6 +32,8 @@ neu ist nur der Medienweg (`api/live_media.rs`, im Frontend die Funktionen
 | Abgebrochener Stream | sendet der Host 90 Sekunden nichts, wird das Live beendet |
 | 18+-Lives | Playlist nur für altersverifizierte Nutzer, in der Android-App gar nicht |
 | Pfad | zufälliger `stream_key`, nicht aus der Live-ID ableitbar |
+| 18+-Lives in den Listen | nur für altersverifizierte Nutzer; der Server entscheidet, nicht der Client |
+| Zuschauerzahl | gezählt wird, wer in den letzten 12 Sekunden die Playlist abgefragt hat; nach dem Verlassen sinkt die Zahl binnen etwa 45 Sekunden |
 
 ## Einschalten
 
@@ -61,6 +63,10 @@ MP4-Abschnitte in 1280 × 720, ein zweiter Browser spielt fünf Abschnitte
 nacheinander ohne Fehler, Kamera-Schalter wirkt, nach dem Beenden sieht der
 Zuschauer den Hinweis und Dateien und Einträge sind weg. Dazu 23 Regelprüfungen
 (Senderecht, Dateiprüfung, Größe, Aufräumen, 18+-Sperre, abgebrochene Streams).
+
+Erneut getestet am 2026-12-06 (gleicher Aufbau): Senden und Zuschauen, Zuschauerzahl
+bei Host und Zuschauer (steigt auf 1, fällt nach dem Verlassen auf 0), 18+-Lives in
+der Liste nur für altersverifizierte Nutzer, nicht anonym und nicht in der Android-App.
 
 Nicht getestet: echte Kameras, Handys, iPhone/Safari, Firefox, schlechte
 Verbindungen, viele gleichzeitige Zuschauer.

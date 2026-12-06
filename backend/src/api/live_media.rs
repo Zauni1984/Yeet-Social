@@ -25,6 +25,42 @@ const PLAYLIST_SEGMENTS: i64 = 6;
 /// A live whose host sent nothing for this long is treated as over.
 pub const STALE_AFTER_SECS: i64 = 90;
 
+/// A viewer counts as present while its player polled the playlist within
+/// this window (the player polls every 2 s).
+const PRESENCE_SECS: u64 = 12;
+
+type Presence = std::collections::HashMap<Uuid, std::collections::HashMap<String, std::time::Instant>>;
+fn presence() -> &'static std::sync::Mutex<Presence> {
+    static P: std::sync::OnceLock<std::sync::Mutex<Presence>> = std::sync::OnceLock::new();
+    P.get_or_init(Default::default)
+}
+
+/// Record that `viewer` is watching `live` and return how many are.
+/// Counting polls instead of join/leave calls keeps the number right when
+/// a viewer just closes the tab or loses the connection.
+fn touch_presence(live: Uuid, viewer: String) -> i32 {
+    let now = std::time::Instant::now();
+    let mut map = presence().lock().unwrap_or_else(|e| e.into_inner());
+    let seen = map.entry(live).or_default();
+    if seen.len() < 50_000 || seen.contains_key(&viewer) { seen.insert(viewer, now); }
+    seen.retain(|_, t| now.duration_since(*t).as_secs() < PRESENCE_SECS);
+    seen.len() as i32
+}
+
+/// Current viewer numbers for every live with recent viewers; lives whose
+/// last viewer left drop to zero once and are then forgotten.
+fn presence_counts() -> Vec<(Uuid, i32)> {
+    let now = std::time::Instant::now();
+    let mut map = presence().lock().unwrap_or_else(|e| e.into_inner());
+    let mut out = Vec::new();
+    map.retain(|id, seen| {
+        seen.retain(|_, t| now.duration_since(*t).as_secs() < PRESENCE_SECS);
+        out.push((*id, seen.len() as i32));
+        !seen.is_empty()
+    });
+    out
+}
+
 fn live_dir(stream_key: &str) -> PathBuf {
     crate::api::uploads::uploads_dir().join("live").join(stream_key)
 }
@@ -146,12 +182,16 @@ pub struct Playlist {
     /// browser can play the stream.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub mime: Option<&'static str>,
+    /// People watching right now (built-in mode counts playlist polls).
+    pub viewer_count: i32,
+    pub tip_total_yeet: f64,
 }
 
 /// GET /api/v1/lives/:id/playlist — what a viewer should play next.
 pub async fn playlist(
     State(state): State<AppState>,
     auth_opt: Option<AuthUser>,
+    headers: HeaderMap,
     Path(id): Path<Uuid>,
 ) -> AppResult<Json<ApiResponse<Playlist>>> {
     crate::api::lives::ensure_lives_feature()?;
@@ -179,7 +219,20 @@ pub async fn playlist(
             }
         }
     }
-    Ok(Json(ApiResponse::ok(Playlist { status, segments, mime })))
+    let mut viewer_count = 0;
+    if status == "live" {
+        let who = match auth_opt.as_ref() {
+            Some(a) => format!("u:{}", a.address),
+            None => format!("ip:{}", crate::api::middleware::client_ip(&headers)),
+        };
+        viewer_count = touch_presence(id, who);
+        let _ = sqlx::query("UPDATE lives SET viewer_count = $1 WHERE id = $2 AND viewer_count <> $1")
+            .bind(viewer_count).bind(id).execute(state.db.pool()).await;
+    }
+    let tip_total_yeet: f64 = sqlx::query_scalar(
+        "SELECT COALESCE(SUM(amount::float8), 0.0) FROM tips WHERE live_id = $1 AND currency = 'YEET'"
+    ).bind(id).fetch_one(state.db.pool()).await.unwrap_or(0.0);
+    Ok(Json(ApiResponse::ok(Playlist { status, segments, mime, viewer_count, tip_total_yeet })))
 }
 
 /// Ends built-in lives whose host stopped sending (closed tab, lost network)
@@ -199,6 +252,11 @@ pub async fn start_stale_job(state: AppState) {
         ).bind(STALE_AFTER_SECS as f64).bind(STALE_AFTER_SECS as f64)
          .fetch_all(state.db.pool()).await.unwrap_or_default();
         for id in ended { cleanup(state.db.pool(), id).await; }
+        // Viewers who left stop polling, so nobody triggers the update above.
+        for (id, n) in presence_counts() {
+            let _ = sqlx::query("UPDATE lives SET viewer_count = $1 WHERE id = $2 AND viewer_count <> $1")
+                .bind(n).bind(id).execute(state.db.pool()).await;
+        }
     }
 }
 
