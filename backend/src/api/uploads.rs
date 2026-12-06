@@ -50,6 +50,14 @@ fn sniff_matches(ext: &str, b: &[u8]) -> bool {
     }
 }
 
+/// The image format the bytes really are, whatever the file is called.
+/// Pictures are often saved under the wrong extension (a WebP or JPEG named
+/// `.png` is common for downloaded and generated images); they are valid
+/// images and are stored under their true type.
+fn sniff_image(b: &[u8]) -> Option<&'static str> {
+    ["jpg", "png", "webp", "gif"].into_iter().find(|e| sniff_matches(e, b))
+}
+
 /// Accept only common image types. Returns the file extension to use on disk.
 fn ext_for(ct: Option<&str>, filename: Option<&str>) -> Option<&'static str> {
     let ct = ct.unwrap_or("").to_ascii_lowercase();
@@ -95,9 +103,12 @@ async fn save_image(
     if bytes.is_empty() {
         return Err(AppError::Validation("Empty file".into()));
     }
-    if !sniff_matches(ext, &bytes) {
-        return Err(AppError::Validation("File content does not match its image type".into()));
-    }
+    // The declared type only says "this is meant to be an image"; the stored
+    // extension follows the content. Anything that is not one of the four
+    // image formats is still refused (audit I-M5).
+    let _declared = ext;
+    let ext = sniff_image(&bytes)
+        .ok_or_else(|| AppError::Validation("This file is not a JPG, PNG, WebP or GIF image".into()))?;
 
     let dir = uploads_dir().join(subdir);
     tokio::fs::create_dir_all(&dir).await
@@ -223,9 +234,18 @@ pub async fn upload_post_media(
             "{label} too large (max {} MB)", cap / (1024 * 1024)
         )));
     }
-    if !sniff_matches(ext, &bytes) {
-        return Err(AppError::Validation(format!("{label} content does not match its declared type")));
-    }
+    // Images are stored under their true format (see sniff_image); video and
+    // audio must match what was declared.
+    let ext = match kind {
+        MediaKind::Image => sniff_image(&bytes)
+            .ok_or_else(|| AppError::Validation("This file is not a JPG, PNG, WebP or GIF image".into()))?,
+        _ => {
+            if !sniff_matches(ext, &bytes) {
+                return Err(AppError::Validation(format!("{label} content does not match its declared type")));
+            }
+            ext
+        }
+    };
 
     let dir = uploads_dir().join("posts-media");
     tokio::fs::create_dir_all(&dir).await
@@ -262,5 +282,12 @@ mod sniff_tests {
         assert!(!sniff_matches("jpg", b"<svg xmlns"));
         assert!(!sniff_matches("mp4", b"GIF89a"));
         assert!(!sniff_matches("gif", b""));
+        // Images are recognised by content, whatever they were declared as.
+        assert_eq!(super::sniff_image(b"RIFF\x00\x00\x00\x00WEBPVP8 "), Some("webp"));
+        assert_eq!(super::sniff_image(&[0xFF, 0xD8, 0xFF, 0xE0]), Some("jpg"));
+        assert_eq!(super::sniff_image(b"GIF89a"), Some("gif"));
+        assert_eq!(super::sniff_image(b"<html><script>"), None);
+        assert_eq!(super::sniff_image(b"<svg xmlns"), None);
+        assert_eq!(super::sniff_image(b"\x00\x00\x00\x18ftypisom"), None);
     }
 }
