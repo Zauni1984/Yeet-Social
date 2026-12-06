@@ -33290,6 +33290,7 @@ async function submitAgeVerification(){
     if(!r.ok){
       var d = await r.json().catch(function(){return {};});
       var msg = (d.error && d.error.message) || window.t('verify.serverDown');
+      if(msg.indexOf('AGE_VERIFY_UNAVAILABLE') !== -1) msg = window.t('verify.serverDown');
       document.getElementById('faceSt').innerHTML = '<span style="color:#ff7f7f">'+ escapeHtml(msg) +'</span>';
       btn.disabled = false; btn.textContent = origText;
       return;
