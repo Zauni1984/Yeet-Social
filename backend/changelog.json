@@ -555,6 +555,14 @@
         "#Images",
         "#Bugfix"
       ]
+    },
+    {
+      "id": "2026-12-06-01-age-verify",
+      "text": "Fixed: age verification (ID photo plus selfie) ended with \"Internal error\" for everyone. It works again, so new members can complete sign-up and verification.",
+      "tags": [
+        "#AgeVerification",
+        "#Bugfix"
+      ]
     }
   ]
 }
