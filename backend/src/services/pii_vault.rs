@@ -45,11 +45,22 @@ pub fn private_dir() -> PathBuf {
 fn master_key() -> Result<[u8; 32], String> {
     let raw = std::env::var("AGE_VERIFY_KEY")
         .map_err(|_| "AGE_VERIFY_KEY env var is not set".to_string())?;
-    let bytes = base64::engine::general_purpose::STANDARD
-        .decode(raw.trim())
-        .map_err(|e| format!("AGE_VERIFY_KEY base64 decode failed: {e}"))?;
+    let raw = raw.trim();
+    // Two spellings of the same 32 bytes are accepted: base64 (README) and
+    // 64 hex characters (what `openssl rand -hex 32` in vps/setup.sh and the
+    // audit notes produce). A hex key used to be read as base64, came out as
+    // 48 bytes and silently switched age verification off.
+    let bytes = if raw.len() == 64 && raw.chars().all(|c| c.is_ascii_hexdigit()) {
+        (0..32).map(|i| u8::from_str_radix(&raw[i * 2..i * 2 + 2], 16))
+            .collect::<Result<Vec<u8>, _>>()
+            .map_err(|e| format!("AGE_VERIFY_KEY hex decode failed: {e}"))?
+    } else {
+        base64::engine::general_purpose::STANDARD
+            .decode(raw)
+            .map_err(|e| format!("AGE_VERIFY_KEY is neither 64 hex characters nor base64: {e}"))?
+    };
     if bytes.len() != 32 {
-        return Err(format!("AGE_VERIFY_KEY must decode to exactly 32 bytes, got {}", bytes.len()));
+        return Err(format!("AGE_VERIFY_KEY must be 32 bytes (64 hex characters or base64), got {} bytes", bytes.len()));
     }
     let mut out = [0u8; 32];
     out.copy_from_slice(&bytes);
@@ -59,6 +70,9 @@ fn master_key() -> Result<[u8; 32], String> {
 /// True if the operator has set AGE_VERIFY_KEY. Useful for an /admin
 /// readiness probe — until this returns true, the verification flow is
 /// disabled at the submit endpoint with a clear "not configured" error.
+/// Why the vault key is unusable, if it is (never the key itself).
+pub fn config_error() -> Option<String> { master_key().err() }
+
 pub fn is_configured() -> bool {
     master_key().is_ok()
 }

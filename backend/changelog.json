@@ -546,6 +546,15 @@
         "#Uploads",
         "#Bugfix"
       ]
+    },
+    {
+      "id": "2026-12-06-00-image-type",
+      "text": "Fixed: profile pictures, cover images and post pictures were refused when the file name did not match the real format (for example a WebP or JPEG saved as .png, common for downloaded and generated images). Such pictures now upload normally.",
+      "tags": [
+        "#Profile",
+        "#Images",
+        "#Bugfix"
+      ]
     }
   ]
 }

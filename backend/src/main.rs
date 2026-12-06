@@ -47,6 +47,11 @@ async fn main() {
     tokio::spawn(services::batch_rewards::start_scheduled_publish_job(state.clone()));
     tokio::spawn(services::batch_rewards::start_lives_sweep_job(state.clone()));
     tokio::spawn(api::live_media::start_stale_job(state.clone()));
+    // Without a usable vault key nobody can complete age verification; make
+    // that visible in the log at start instead of only when a user tries.
+    if let Some(why) = services::pii_vault::config_error() {
+        tracing::error!("age verification is OFF: {why}");
+    }
     // NOTE→YEET swap watcher — idle until SWAP_ENABLED + NOTE_RPC_URL are set.
     tokio::spawn(services::note_swap::start_swap_watcher(state.clone()));
     tokio::spawn(services::translate::start_lang_sweep(state.clone()));

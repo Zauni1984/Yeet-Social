@@ -37,6 +37,36 @@ case "$TASK" in
     curl -s http://127.0.0.1:8080/api/v1/health || true; echo
     ;;
 
+  age-verify-check)
+    # Age verification needs AGE_VERIFY_KEY (32 bytes as 64 hex characters or
+    # base64). Reports only whether and in which shape it is set, never the value.
+    K=$(env_get AGE_VERIFY_KEY)
+    if [ -z "$K" ]; then echo "AGE_VERIFY_KEY in .env: MISSING"
+    elif echo "$K" | grep -Eq '^[0-9a-fA-F]{64}$'; then echo "AGE_VERIFY_KEY in .env: set, 64 hex characters"
+    else echo "AGE_VERIFY_KEY in .env: set, ${#K} characters, not hex (base64 expected: 44 characters)"; fi
+    echo "in backend container: $(docker exec yeet-backend sh -c 'if [ -n "$AGE_VERIFY_KEY" ]; then echo "set (${#AGE_VERIFY_KEY} characters)"; else echo MISSING; fi' 2>&1)"
+    echo "private dir: $(docker exec yeet-backend sh -c 'd=${PRIVATE_DIR:-/app/private}; mkdir -p "$d" 2>/dev/null; if [ -w "$d" ]; then echo "$d writable, $(find "$d" -type f 2>/dev/null | wc -l) file(s)"; else echo "$d NOT writable ($(id -un))"; fi' 2>&1)"
+    echo "--- backend log (age verification)"
+    docker logs --since 72h yeet-backend 2>&1 | grep -i "age verification\|AGE_VERIFY\|pii_vault" | tail -8 || true
+    ;;
+
+  age-verify-key-init)
+    # Creates the vault key ONLY if none is set. An existing key is never
+    # replaced: files already encrypted with it would become unreadable.
+    K=$(env_get AGE_VERIFY_KEY)
+    if [ -n "$K" ]; then echo "REFUSED: AGE_VERIFY_KEY is already set (${#K} characters); not touching it"; exit 1; fi
+    [ -w "$ENVF" ] || { echo "cannot write $ENVF as $(id -un)"; exit 1; }
+    cp -a "$ENVF" "$ENVF.bak-$(date +%Y%m%d-%H%M%S)"
+    sed -i '/^AGE_VERIFY_KEY=/d' "$ENVF"
+    echo "AGE_VERIFY_KEY=$(openssl rand -hex 32)" >> "$ENVF"
+    echo "key created (64 hex characters); restarting the backend"
+    cd "$APP" && docker compose up -d backend
+    sleep 8
+    echo "in backend container: $(docker exec yeet-backend sh -c 'if [ -n "$AGE_VERIFY_KEY" ]; then echo "set (${#AGE_VERIFY_KEY} characters)"; else echo MISSING; fi' 2>&1)"
+    curl -s http://127.0.0.1:8080/api/v1/health || true; echo
+    echo "IMPORTANT: back up $ENVF. Without this key stored ID and face images cannot be decrypted."
+    ;;
+
   setup-deploy-user)
     [ "$(id -u)" = "0" ] || { echo "needs root"; exit 1; }
     curl -fsSL "$RAW/vps/setup-deploy-user.sh" -o /tmp/setup-deploy-user.sh

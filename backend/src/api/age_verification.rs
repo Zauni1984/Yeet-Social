@@ -121,8 +121,11 @@ pub async fn submit(
     mut mp: Multipart,
 ) -> AppResult<Json<ApiResponse<Uuid>>> {
     if !pii_vault::is_configured() {
-        return Err(AppError::Internal(
-            "Age verification is not configured on this server".into()
+        // Say what is wrong instead of a bare "Internal error": the user cannot
+        // fix it, but should know it is not their photo.
+        tracing::error!("age verification submit refused: {}", pii_vault::config_error().unwrap_or_default());
+        return Err(AppError::Validation(
+            "AGE_VERIFY_UNAVAILABLE: Age verification is temporarily unavailable. Please try again later.".into()
         ));
     }
     let me = caller_user_id(&state, &auth).await?;
