@@ -800,6 +800,14 @@ pub async fn start_lives_sweep_job(state: AppState) {
         ).execute(&state.db.pool).await {
             warn!("lives sweep (stuck-live): {e}");
         }
+        // Remove the segment files of lives that are over.
+        if let Ok(ids) = sqlx::query_scalar::<_, uuid::Uuid>(
+            "SELECT l.id FROM lives l
+              WHERE l.status IN ('ended','cancelled') AND l.stream_key IS NOT NULL
+                AND EXISTS (SELECT 1 FROM live_segments s WHERE s.live_id = l.id)"
+        ).fetch_all(&state.db.pool).await {
+            for id in ids { crate::api::live_media::cleanup(&state.db.pool, id).await; }
+        }
 
         // Cancelling expired-scheduled lives also needs to refund any
         // promo the host pre-paid for. Do both in one tx so we never

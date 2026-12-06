@@ -35,7 +35,7 @@ fn lives_feature_enabled() -> bool {
     )
 }
 
-fn ensure_lives_feature() -> AppResult<()> {
+pub(crate) fn ensure_lives_feature() -> AppResult<()> {
     if lives_feature_enabled() { Ok(()) }
     else { Err(AppError::Forbidden("LIVES_DEACTIVATED".into())) }
 }
@@ -292,6 +292,9 @@ pub struct LiveTokenResponse {
     /// Stable room name used by LiveKit. Useful for debugging; the
     /// client doesn't need it because it's already baked into the token.
     pub room: String,
+    /// How the media travels: `builtin` (segments through this server, see
+    /// `api::live_media`) or `livekit` when a LiveKit server is configured.
+    pub mode: &'static str,
 }
 
 /// Host transitions a scheduled broadcast to 'live'. Idempotent: if
@@ -329,9 +332,11 @@ pub async fn start_live(
             "UPDATE lives
                 SET status = 'live',
                     started_at = COALESCE(started_at, NOW()),
-                    livekit_room = $2
+                    livekit_room = $2,
+                    stream_key = COALESCE(stream_key, $3)
               WHERE id = $1"
-        ).bind(id).bind(&room).execute(&mut *tx).await.map_err(AppError::Database)?;
+        ).bind(id).bind(&room).bind(crate::api::live_media::new_stream_key())
+         .execute(&mut *tx).await.map_err(AppError::Database)?;
 
         let pending: Option<(Uuid, String, Option<i32>)> = sqlx::query_as(
             "SELECT id, tier, boost_minutes
@@ -345,6 +350,12 @@ pub async fn start_live(
         tx.commit().await.map_err(AppError::Database)?;
     }
 
+    // "Go live now" inserts the row as 'live' directly, so the block above is
+    // skipped for it: make sure the segment directory key exists either way.
+    sqlx::query("UPDATE lives SET stream_key = $2 WHERE id = $1 AND stream_key IS NULL")
+        .bind(id).bind(crate::api::live_media::new_stream_key())
+        .execute(state.db.pool()).await.map_err(AppError::Database)?;
+
     // Mint a publisher token if LiveKit is configured. We do this
     // *after* the state flip so a misconfigured server doesn't leave
     // the live stuck in 'scheduled'.
@@ -353,9 +364,9 @@ pub async fn start_live(
             let display = display_name_for(&state, user_id).await.unwrap_or_else(|| "host".into());
             let token = livekit::mint_token(&cfg, &user_id.to_string(), &display, &room, true, 6 * 3600)
                 .map_err(|e| AppError::Internal(format!("LiveKit token mint: {e}")))?;
-            LiveTokenResponse { ws_url: Some(cfg.ws_url), token: Some(token), room }
+            LiveTokenResponse { ws_url: Some(cfg.ws_url), token: Some(token), room, mode: "livekit" }
         }
-        None => LiveTokenResponse { ws_url: None, token: None, room },
+        None => LiveTokenResponse { ws_url: None, token: None, room, mode: "builtin" },
     };
 
     Ok(Json(ApiResponse::ok(token_resp)))
@@ -395,9 +406,12 @@ pub async fn viewer_token(
         return Err(AppError::Forbidden("Age verification required for 18+ lives".into()));
     }
 
-    let cfg = livekit::config_from_env()
-        .ok_or_else(|| AppError::Internal("LIVE_NOT_CONFIGURED".into()))?;
     let room = room_db.unwrap_or_else(|| livekit::room_name_for(id));
+    // Without a LiveKit server the built-in mode carries the media: the
+    // viewer plays the playlist (api::live_media) and needs no token.
+    let Some(cfg) = livekit::config_from_env() else {
+        return Ok(Json(ApiResponse::ok(LiveTokenResponse { ws_url: None, token: None, room, mode: "builtin" })));
+    };
 
     let (identity, display) = match auth_opt {
         Some(auth) => {
@@ -420,6 +434,7 @@ pub async fn viewer_token(
         ws_url: Some(cfg.ws_url),
         token: Some(token),
         room,
+        mode: "livekit",
     })))
 }
 
@@ -427,6 +442,8 @@ pub async fn viewer_token(
 pub struct LiveConfigStatus {
     pub livekit_configured: bool,
     pub feature_enabled: bool,
+    /// `builtin` or `livekit` — what a new live will use.
+    pub mode: &'static str,
 }
 
 /// Cheap "is the live surface available?" probe used by the client to
@@ -436,6 +453,7 @@ pub async fn live_config_status() -> Json<ApiResponse<LiveConfigStatus>> {
     Json(ApiResponse::ok(LiveConfigStatus {
         livekit_configured: livekit::config_from_env().is_some(),
         feature_enabled: lives_feature_enabled(),
+        mode: if livekit::config_from_env().is_some() { "livekit" } else { "builtin" },
     }))
 }
 
@@ -469,6 +487,7 @@ pub async fn end_live(
     sqlx::query(
         "UPDATE lives SET status = 'ended', ended_at = NOW() WHERE id = $1"
     ).bind(id).execute(state.db.pool()).await.map_err(AppError::Database)?;
+    crate::api::live_media::cleanup(state.db.pool(), id).await;
     Ok(Json(ApiResponse::ok(())))
 }
 

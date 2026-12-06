@@ -40,6 +40,7 @@ pub mod search;
 pub mod admin_mod;
 pub mod admin_2fa;
 pub mod lives;
+pub mod live_media;
 pub mod scheduled_posts;
 pub mod message_reports;
 pub mod sessions;
