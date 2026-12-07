@@ -940,10 +940,14 @@ html.ld-on body{overflow:hidden}
       <div class="tab active" data-tab="foryou" data-i18n="tab.forYou" onclick="setTab(this)">FOR YOU</div>
       <div class="tab" data-tab="following" data-i18n="tab.following" onclick="setTab(this)">FOLLOWING</div>
       <div class="tab" data-tab="audio" onclick="setTab(this)"><span class="yi yi-mic"></span> <span data-i18n="tab.audio">AUDIO</span></div>
-      <!-- LIVE tab parked: see README_LIVEKIT.md for re-enable steps.
-           To restore, add this line back:
-             <div class="tab" data-tab="live" onclick="setTab(this)">LIVE <span class="yi yi-live"></span></div>
-           Backend + frontend JS code paths stay intact.            -->
+      <!-- Shown once the server reports the live area as switched on
+           (GET /api/v1/lives/config, LIVES_FEATURE_ENABLED). -->
+      <div class="tab" id="liveTab" data-tab="live" onclick="setTab(this)" style="display:none">LIVE <span class="yi yi-live"></span></div>
+      <script>
+      fetch('/api/v1/lives/config').then(function(r){ return r.json(); }).then(function(d){
+        if(d && d.success && d.data && d.data.feature_enabled){ var t = document.getElementById('liveTab'); if(t) t.style.display = ''; }
+      }).catch(function(){});
+      </script>
       <div class="tab" data-tab="adult" onclick="setTab(this)">18+ <span class="yi yi-fire"></span></div>
     </div>
     <div class="composer">
