@@ -37,8 +37,8 @@ neu ist nur der Medienweg (`api/live_media.rs`, im Frontend die Funktionen
 
 ## Einschalten
 
-Der gesamte Live-Bereich hängt am Schalter `LIVES_FEATURE_ENABLED` (Standard:
-aus). Ist er an und kein LiveKit-Server eingetragen, wird der eingebaute Modus
+Der gesamte Live-Bereich hängt am Schalter `LIVES_FEATURE_ENABLED` (Standard seit
+2026-12-07: an; `LIVES_FEATURE_ENABLED=false` in der `.env` schaltet ihn wieder ab). Ist er an und kein LiveKit-Server eingetragen, wird der eingebaute Modus
 verwendet; `GET /api/v1/lives/config` meldet dann `"mode": "builtin"`. Mit
 eingetragenem LiveKit (`LIVEKIT_*`) bleibt alles beim alten WebRTC-Weg.
 

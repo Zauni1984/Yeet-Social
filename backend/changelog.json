@@ -563,6 +563,14 @@
         "#AgeVerification",
         "#Bugfix"
       ]
+    },
+    {
+      "id": "2026-12-07-00-live",
+      "text": "New: Live. Go live straight from the browser or the app with camera and microphone, no extra software needed. Open the LIVE tab, tap \"Go live\" and viewers can watch within seconds, tip you and see how many people are watching. Lives can also be scheduled. The picture reaches viewers with a delay of about 10 seconds. This is the first version; tell us what works and what does not.",
+      "tags": [
+        "#Live",
+        "#New"
+      ]
     }
   ]
 }
