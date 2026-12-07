@@ -34165,6 +34165,11 @@ window.openPromoteLive = openPromoteLive;
 // hasn't finished loading.
 var _liveSession = { room: null, liveId: null, asHost: false };
 
+// Tips and viewer number in the live header; refreshed while the live runs.
+function _setLiveMeta(tips, viewers){
+  var m = document.getElementById('liveViewerMeta'); if(!m) return;
+  m.innerHTML = '<span class="yi yi-fire"></span> '+(Number(tips)||0).toFixed(2)+' YEET &middot; '+(parseInt(viewers,10)||0)+' '+window.t('live.viewers');
+}
 function openLiveViewer(liveId, asHost, hostToken){
   var existing = document.getElementById('liveViewer'); if(existing) existing.remove();
   var modal = document.createElement('div');
@@ -34196,8 +34201,7 @@ function openLiveViewer(liveId, asHost, hostToken){
     if(!d || !d.success) return;
     var l = d.data;
     var t = document.getElementById('liveViewerTitle'); if(t) t.textContent = l.title;
-    var m = document.getElementById('liveViewerMeta'); if(m)
-      m.innerHTML = '<span class="yi yi-fire"></span> '+(l.tip_total_yeet||0).toFixed(2)+' YEET &middot; '+(l.viewer_count||0)+' '+window.t('live.viewers');
+    _setLiveMeta(l.tip_total_yeet, l.viewer_count);
   });
 
   // Host got their token from startLive; viewers ask the server.
@@ -34342,7 +34346,13 @@ async function _builtinBroadcast(liveId){
       method:'POST', headers:{'Authorization':'Bearer '+jwt,'Content-Type':item.blob.type || 'video/mp4'}, body:item.blob
     }).then(async function(r){
       sending = false;
-      if(r.ok){ failures = 0; _setLiveStatus(window.t('live.onAir')); send(); return; }
+      if(r.ok){
+        failures = 0; _setLiveStatus(window.t('live.onAir')); send();
+        // Keep the host's tip and viewer numbers current, once per segment.
+        fetch('/api/v1/lives/'+encodeURIComponent(liveId)).then(function(x){ return x.json(); })
+          .then(function(x){ if(x && x.success && x.data) _setLiveMeta(x.data.tip_total_yeet, x.data.viewer_count); }).catch(function(){});
+        return;
+      }
       var d = await r.json().catch(function(){ return {}; });
       var msg = (d.error && d.error.message) || '';
       // The server ended the live (time limit, or it was ended elsewhere).
@@ -34451,6 +34461,7 @@ function _builtinWatch(liveId){
           return;
         }
         var pl = res.d.data;
+        _setLiveMeta(pl.tip_total_yeet, pl.viewer_count);
         if(pl.status !== 'live'){ stop(); _setLiveStatus(window.t('live.ended')); return; }
         var segs = pl.segments || [];
         if(pl.mime && video.canPlayType && !video.canPlayType(pl.mime)){ stop(); _setLiveStatus(window.t('live.unsupported')); return; }
@@ -36958,6 +36969,7 @@ info@blocksocial.eu</address>
       'loading': 'Lädt…',
       'err.callFailed': 'Admin-Aufruf fehlgeschlagen:',
       'err.status': '(Status {status})',
+      'err.twofaHint': 'Der Admin-Bereich verlangt eine eigene Zwei-Faktor-Anmeldung (getrennt von der 2FA deines Kontos). Lade die Seite neu und gib den Code aus der Authenticator-App ein bzw. richte sie über den QR-Code ein.',
       'err.secretHint': 'Das in den Einstellungen eingegebene Secret stimmt nicht mit der ADMIN_SECRET-Umgebungsvariable des Servers überein (mindestens 24 Zeichen; es gibt keinen Standardwert).',
       'err.network': 'Netzwerkfehler.',
       'err.badSecret': 'Ungültiges Admin-Secret.',
@@ -37012,6 +37024,7 @@ info@blocksocial.eu</address>
       'loading': 'Loading...',
       'err.callFailed': 'Admin call failed:',
       'err.status': '(status {status})',
+      'err.twofaHint': 'The admin area needs its own two-factor sign-in (separate from your account 2FA). Reload the page and enter the code from your authenticator app, or set it up with the QR code.',
       'err.secretHint': 'The secret you typed in Settings does not match the server&#39;s ADMIN_SECRET env (at least 24 characters; there is no default).',
       'err.network': 'Network error.',
       'err.badSecret': 'Bad admin secret.',
@@ -37079,7 +37092,7 @@ info@blocksocial.eu</address>
     return '<div style="color:#ff6666;padding:20px;border:1px solid #5a2a2a;border-radius:10px;background:#1a0a0a">'
       + '<b>'+ at('err.callFailed') +'</b> '+ esc(msg) +' '+ at('err.status', {status: status})
       + (status === 401
-          ? '<div style="margin-top:10px;color:#ffb84d;font-size:12px">'+ at('err.secretHint') +'</div>'
+          ? '<div style="margin-top:10px;color:#ffb84d;font-size:12px">'+ at(String(msg).indexOf('ADMIN_2FA') === 0 ? 'err.twofaHint' : 'err.secretHint') +'</div>'
           : '')
       + '</div>';
   }
@@ -42034,7 +42047,7 @@ window.YeetLanding={show:show,hide:hide,guest:asGuest,shouldShow:shouldShow};
   function post(url, body){ return of.call(window, url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) }); }
   async function enrol(){
     var r = await post('/api/v1/admin/2fa/setup', { secret: secret() }); var d = await r.json().catch(function(){return {};});
-    if(!r.ok || !d.success){ alert((d.error && d.error.message) || 'Admin 2FA setup failed'); return false; }
+    if(!r.ok || !d.success){ var em = (d.error && d.error.message) || ''; if(em.indexOf('Invalid admin secret') === 0){ badSecret = true; return false; } alert(em || 'Admin 2FA setup failed'); return false; }
     return await new Promise(function(resolve){
       var ov = document.createElement('div');
       ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;font-family:sans-serif';
@@ -42067,10 +42080,12 @@ window.YeetLanding={show:show,hide:hide,guest:asGuest,shouldShow:shouldShow};
       var r = await post('/api/v1/admin/session', { secret: secret(), code: (code||'').trim() }); var d = await r.json().catch(function(){return {};});
       if(r.ok && d.success){ try { sessionStorage.setItem('yeet_admin_session', d.data.session); } catch(e){} return true; }
       if(r.status === 429){ alert('Zu viele Versuche / too many attempts'); return false; }
-      if(((d.error && d.error.message) || '').indexOf('Invalid admin secret') === 0) return false;
+      if(((d.error && d.error.message) || '').indexOf('Invalid admin secret') === 0){ badSecret = true; return false; }
     }
   }
   var pending = null; // one prompt at a time, however many requests fail together
+  var badSecret = false; // the server refused the stored admin secret itself
+  function secretRefused(){ return new Response(JSON.stringify({ success:false, error:{ code:'UNAUTHORISED', message:'Invalid admin secret' } }), { status:401, headers:{'Content-Type':'application/json'} }); }
   window.fetch = async function(input, init){
     var url = typeof input === 'string' ? input : ((input && input.url) || '');
     if(url.indexOf('/api/v1/admin/') === -1 || /\/api\/v1\/admin\/(2fa\/|session)/.test(url)) return of.apply(this, arguments);
@@ -42081,8 +42096,8 @@ window.YeetLanding={show:show,hide:hide,guest:asGuest,shouldShow:shouldShow};
     if(r.status !== 401 || !secret()) return r;
     var d = await r.clone().json().catch(function(){ return {}; }); var msg = (d.error && d.error.message) || '';
     if(msg.indexOf('ADMIN_2FA') !== 0) return r;
-    if(!pending) pending = (msg.indexOf('ADMIN_2FA_SETUP_REQUIRED') === 0 ? enrol() : signIn()).finally(function(){ pending = null; });
-    if(!(await pending)) return r;
+    if(!pending){ badSecret = false; pending = (msg.indexOf('ADMIN_2FA_SETUP_REQUIRED') === 0 ? enrol() : signIn()).finally(function(){ pending = null; }); }
+    if(!(await pending)) return badSecret ? secretRefused() : r;
     try { h.set('X-Admin-Session', sessionStorage.getItem('yeet_admin_session') || ''); } catch(e){}
     return of.call(this, input, init);
   };

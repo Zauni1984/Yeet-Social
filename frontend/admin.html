@@ -827,7 +827,7 @@ setInterval(function(){
   function post(url, body){ return of.call(window, url, { method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(body) }); }
   async function enrol(){
     var r = await post('/api/v1/admin/2fa/setup', { secret: secret() }); var d = await r.json().catch(function(){return {};});
-    if(!r.ok || !d.success){ alert((d.error && d.error.message) || 'Admin 2FA setup failed'); return false; }
+    if(!r.ok || !d.success){ var em = (d.error && d.error.message) || ''; if(em.indexOf('Invalid admin secret') === 0){ badSecret = true; return false; } alert(em || 'Admin 2FA setup failed'); return false; }
     return await new Promise(function(resolve){
       var ov = document.createElement('div');
       ov.style.cssText = 'position:fixed;inset:0;background:rgba(0,0,0,.88);z-index:10050;display:flex;align-items:center;justify-content:center;padding:16px;font-family:sans-serif';
@@ -860,10 +860,12 @@ setInterval(function(){
       var r = await post('/api/v1/admin/session', { secret: secret(), code: (code||'').trim() }); var d = await r.json().catch(function(){return {};});
       if(r.ok && d.success){ try { sessionStorage.setItem('yeet_admin_session', d.data.session); } catch(e){} return true; }
       if(r.status === 429){ alert('Zu viele Versuche / too many attempts'); return false; }
-      if(((d.error && d.error.message) || '').indexOf('Invalid admin secret') === 0) return false;
+      if(((d.error && d.error.message) || '').indexOf('Invalid admin secret') === 0){ badSecret = true; return false; }
     }
   }
   var pending = null; // one prompt at a time, however many requests fail together
+  var badSecret = false; // the server refused the stored admin secret itself
+  function secretRefused(){ return new Response(JSON.stringify({ success:false, error:{ code:'UNAUTHORISED', message:'Invalid admin secret' } }), { status:401, headers:{'Content-Type':'application/json'} }); }
   window.fetch = async function(input, init){
     var url = typeof input === 'string' ? input : ((input && input.url) || '');
     if(url.indexOf('/api/v1/admin/') === -1 || /\/api\/v1\/admin\/(2fa\/|session)/.test(url)) return of.apply(this, arguments);
@@ -874,8 +876,8 @@ setInterval(function(){
     if(r.status !== 401 || !secret()) return r;
     var d = await r.clone().json().catch(function(){ return {}; }); var msg = (d.error && d.error.message) || '';
     if(msg.indexOf('ADMIN_2FA') !== 0) return r;
-    if(!pending) pending = (msg.indexOf('ADMIN_2FA_SETUP_REQUIRED') === 0 ? enrol() : signIn()).finally(function(){ pending = null; });
-    if(!(await pending)) return r;
+    if(!pending){ badSecret = false; pending = (msg.indexOf('ADMIN_2FA_SETUP_REQUIRED') === 0 ? enrol() : signIn()).finally(function(){ pending = null; }); }
+    if(!(await pending)) return badSecret ? secretRefused() : r;
     try { h.set('X-Admin-Session', sessionStorage.getItem('yeet_admin_session') || ''); } catch(e){}
     return of.call(this, input, init);
   };

@@ -183,6 +183,16 @@ pub async fn create_live(
     Ok(Json(ApiResponse::ok(id)))
 }
 
+/// 18+ lives appear in the lists only for age-verified viewers, never in
+/// the store build. The viewer decides nothing here beyond opting out
+/// (`include_adult=false`): the old client-set flag alone exposed titles
+/// and covers of 18+ lives to anyone.
+async fn adult_lives_visible(state: &AppState, viewer: Option<&AuthUser>, opt: Option<bool>) -> bool {
+    opt != Some(false)
+        && !crate::api::middleware::store_safe()
+        && crate::api::feed::viewer_is_age_verified(state, viewer).await
+}
+
 #[derive(Debug, Deserialize)]
 pub struct ListLivesQuery {
     pub include_adult: Option<bool>,
@@ -194,10 +204,11 @@ pub struct ListLivesQuery {
 /// list" rule the product asked for.
 pub async fn list_active(
     State(state): State<AppState>,
+    auth_opt: Option<AuthUser>,
     Query(q): Query<ListLivesQuery>,
 ) -> AppResult<Json<ApiResponse<Vec<LiveSummary>>>> {
     ensure_lives_feature()?;
-    let include_adult = q.include_adult.unwrap_or(false) && !crate::api::middleware::store_safe();
+    let include_adult = adult_lives_visible(&state, auth_opt.as_ref(), q.include_adult).await;
     let limit = q.limit.unwrap_or(50).clamp(1, 200);
     let rows = sqlx::query_as::<_, LiveRow>(
         "SELECT l.id, l.host_user_id, l.title, l.description, l.status,
@@ -228,10 +239,11 @@ pub async fn list_active(
 /// Upcoming scheduled lives in the next 30 days, ordered by start time.
 pub async fn list_scheduled(
     State(state): State<AppState>,
+    auth_opt: Option<AuthUser>,
     Query(q): Query<ListLivesQuery>,
 ) -> AppResult<Json<ApiResponse<Vec<LiveSummary>>>> {
     ensure_lives_feature()?;
-    let include_adult = q.include_adult.unwrap_or(false) && !crate::api::middleware::store_safe();
+    let include_adult = adult_lives_visible(&state, auth_opt.as_ref(), q.include_adult).await;
     let limit = q.limit.unwrap_or(50).clamp(1, 200);
     let rows = sqlx::query_as::<_, LiveRow>(
         "SELECT l.id, l.host_user_id, l.title, l.description, l.status,
@@ -540,6 +552,13 @@ pub async fn ping_viewer_count(
     // counter is throttled per client IP (audit MSG-M10).
     let ip = crate::api::middleware::client_ip(&headers);
     crate::api::middleware::limit(&state, "live_viewers", &ip, 60, 12, 3600, 300).await?;
+    // The built-in mode counts viewers by their playlist polls
+    // (`live_media`); join/leave calls would only skew that number.
+    if livekit::config_from_env().is_none() {
+        let n: Option<i32> = sqlx::query_scalar("SELECT viewer_count FROM lives WHERE id = $1")
+            .bind(id).fetch_optional(state.db.pool()).await.map_err(AppError::Database)?;
+        return Ok(Json(ApiResponse::ok(n.unwrap_or(0))));
+    }
     let delta = req.delta.unwrap_or(1).clamp(-1, 1);
     let updated: Option<i32> = sqlx::query_scalar(
         "UPDATE lives
