@@ -571,6 +571,14 @@
         "#Live",
         "#New"
       ]
+    },
+    {
+      "id": "2026-12-22-00-live-smooth",
+      "text": "Live runs smoother for viewers: the next few seconds of a stream are now loaded ahead and take over without a reload, so the short freezes, flashes and sound drop-outs every few seconds are gone. Tip for hosts: if you watch your own live on a second device in the same room, mute it, otherwise your microphone picks up the delayed sound and viewers hear everything twice.",
+      "tags": [
+        "#Live",
+        "#Bugfix"
+      ]
     }
   ]
 }

@@ -34403,43 +34403,92 @@ async function _builtinBroadcast(liveId){
 
 function _builtinWatch(liveId){
   var box = document.getElementById('liveRemote'); if(!box) return;
-  var video = document.createElement('video');
-  video.autoplay = true; video.playsInline = true; video.controls = false;
-  video.style.cssText = 'max-width:100%;max-height:100%;background:#000';
-  // The last frame stays visible underneath while the next segment loads.
-  var still = document.createElement('canvas');
-  still.style.cssText = 'position:absolute;max-width:100%;max-height:100%';
+  // Two stacked players: while one plays a segment, the other has the next
+  // one loaded and paused on its first frame. At the end of a segment the
+  // players swap, so there is no reload, no black frame and (almost) no gap
+  // in the sound between segments.
   var holder = document.createElement('div');
-  holder.style.cssText = 'position:relative;width:100%;height:100%;display:flex;align-items:center;justify-content:center';
-  video.style.position = 'relative';
-  holder.appendChild(still); holder.appendChild(video);
+  holder.style.cssText = 'position:relative;width:100%;height:100%;background:#000';
+  function mkPlayer(){
+    var v = document.createElement('video');
+    v.playsInline = true; v.controls = false; v.preload = 'auto';
+    v.setAttribute('playsinline', ''); v.setAttribute('webkit-playsinline', '');
+    v.style.cssText = 'position:absolute;top:0;left:0;width:100%;height:100%;object-fit:contain;opacity:0';
+    holder.appendChild(v);
+    return { v:v, item:null };
+  }
+  var players = [mkPlayer(), mkPlayer()], act = 0;
   box.innerHTML = ''; box.appendChild(holder);
+  var video = players[0].v; // for canPlayType checks below
 
   var jwt = localStorage.getItem('yeet_jwt') || '';
   var headers = jwt ? {'Authorization':'Bearer '+jwt} : {};
   var stopped = false, lastSeq = -1, ready = [], playing = false, poll = null, loading = {}, misses = 0, urls = [];
+  var muted = false, started = false;
 
+  function release(url){
+    // Object URLs are released a little later, once nothing shows them.
+    urls.push(url); while(urls.length > 4){ try{ URL.revokeObjectURL(urls.shift()); }catch(e){} }
+  }
+  // Load the next waiting segment into the player that is not on screen.
+  function stage(){
+    if(stopped) return;
+    var sb = players[1 - act];
+    if(sb.item || !ready.length) return;
+    sb.item = ready.shift();
+    sb.v.muted = muted;
+    sb.v.src = sb.item.url;
+    try{ sb.v.load(); }catch(e){}
+  }
+  function show(pl){
+    players.forEach(function(x){ x.v.style.opacity = (x === pl) ? '1' : '0'; x.v.style.zIndex = (x === pl) ? '2' : '1'; });
+  }
+  function askForTap(){
+    muted = true; players.forEach(function(x){ x.v.muted = true; });
+    _setLiveStatus(window.t('live.tapForSound'));
+    holder.onclick = function(){
+      holder.onclick = null; muted = false;
+      players.forEach(function(x){ x.v.muted = false; });
+      // The tap also unlocks sound on the waiting player (needed on iPhones).
+      var sb = players[1 - act];
+      if(sb.item){ var q = sb.v.play(); if(q && q.then) q.then(function(){ if(players[1 - act] === sb){ sb.v.pause(); try{ sb.v.currentTime = 0; }catch(e){} } }).catch(function(){}); }
+      _setLiveStatus(window.t('live.watching'));
+    };
+  }
+  // Switch to the staged segment (called when the current one ends).
   function next(){
     if(stopped) return;
-    if(!ready.length){ playing = false; _setLiveStatus(window.t('live.buffering')); return; }
-    var item = ready.shift(); playing = true;
-    try{ still.width = video.videoWidth; still.height = video.videoHeight; if(video.videoWidth) still.getContext('2d').drawImage(video, 0, 0); }catch(e){}
-    video.src = item.url;
-    var pr = video.play();
+    stage();
+    var cur = players[act], nx = players[1 - act];
+    if(!nx.item){ playing = false; if(started) _setLiveStatus(window.t('live.buffering')); return; }
+    playing = true; started = true;
+    act = 1 - act;
+    var doneItem = cur.item; cur.item = null;
+    var shown = false;
+    function reveal(){
+      if(shown || players[act] !== nx) return; shown = true;
+      show(nx);
+      try{ cur.v.pause(); }catch(e){}
+      if(doneItem) release(doneItem.url);
+      stage();
+    }
+    nx.v.addEventListener('playing', reveal, { once:true });
+    setTimeout(reveal, 400); // never keep a finished picture up for long
+    var pr = nx.v.play();
     if(pr && pr.catch) pr.catch(function(){
-      // Sound needs a tap in some browsers: start muted and offer to unmute.
-      video.muted = true; video.play().catch(function(){});
-      _setLiveStatus(window.t('live.tapForSound'));
-      holder.onclick = function(){ video.muted = false; holder.onclick = null; _setLiveStatus(window.t('live.watching')); };
+      // Sound needs a tap in some browsers: go on muted and offer to unmute.
+      askForTap(); nx.v.play().catch(function(){});
     });
-    if(!video.muted) _setLiveStatus(window.t('live.watching'));
-    // Old object URLs are released a little later, once nothing shows them.
-    urls.push(item.url); while(urls.length > 3){ URL.revokeObjectURL(urls.shift()); }
+    if(!muted) _setLiveStatus(window.t('live.watching'));
   }
-  video.addEventListener('ended', next);
-  video.addEventListener('error', function(){
-    if(video.error && video.error.code === 4 && lastSeq <= 1){ _setLiveStatus(window.t('live.unsupported')); }
-    next();
+  players.forEach(function(pl){
+    pl.v.addEventListener('ended', function(){ if(players[act] === pl) next(); });
+    pl.v.addEventListener('error', function(){
+      if(!pl.item) return; // the cleared player, not a broken segment
+      if(pl.v.error && pl.v.error.code === 4 && lastSeq <= 1){ _setLiveStatus(window.t('live.unsupported')); }
+      if(players[act] === pl){ next(); }
+      else { release(pl.item.url); pl.item = null; stage(); } // skip a broken staged segment
+    });
   });
 
   function fetchSegment(seg){
@@ -34450,7 +34499,7 @@ function _builtinWatch(liveId){
       ready.sort(function(a, c){ return a.seq - c.seq; });
       // Stay near the live edge: if playback fell behind, skip ahead.
       while(ready.length > 3){ URL.revokeObjectURL(ready.shift().url); }
-      if(!playing) next();
+      if(!playing) next(); else stage();
     }).catch(function(){});
   }
   function tick(){
@@ -34481,7 +34530,7 @@ function _builtinWatch(liveId){
   function stop(){
     if(stopped) return; stopped = true;
     if(poll) clearInterval(poll);
-    try{ video.pause(); }catch(e){}
+    players.forEach(function(x){ try{ x.v.pause(); }catch(e){} if(x.item) urls.push(x.item.url); });
     urls.concat(ready.map(function(x){ return x.url; })).forEach(function(u){ try{ URL.revokeObjectURL(u); }catch(e){} });
   }
   _setLiveStatus(window.t('live.connecting'));
