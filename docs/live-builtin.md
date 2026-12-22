@@ -53,8 +53,14 @@ eingetragenem LiveKit (`LIVEKIT_*`) bleibt alles beim alten WebRTC-Weg.
   Chrome-, Edge-, Firefox- und Safari-Versionen). Nimmt der Host WebM auf
   (z. B. Firefox), können ältere Safari-Versionen nicht zuschauen; der
   Zuschauer bekommt dann einen Hinweis.
-- **Zwischen den Abschnitten** kann es beim Zuschauer einen sehr kurzen Ruckler
-  geben.
+- **Zwischen den Abschnitten:** Der Zuschauer hat zwei Player; der nächste
+  Abschnitt ist im zweiten schon geladen und übernimmt am Ende des laufenden
+  (gemessen am 2026-12-22 in Chromium: etwa 3 ms Lücke statt vorher etwa 60 ms).
+  Der Ton jedes Abschnitts ist rund 70 ms kürzer als das Bild, eine winzige
+  Tonlücke bleibt also.
+- **Echo:** Schaut der Host sein eigenes Live auf einem zweiten Gerät im selben
+  Raum, nimmt sein Mikrofon den verzögerten Ton auf und Zuschauer hören alles
+  doppelt. Das zweite Gerät stummschalten oder Kopfhörer nutzen.
 
 ## Getestet (2026-12-05)
 
