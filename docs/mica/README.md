@@ -12,7 +12,7 @@
 | Datei | Zweck | Status |
 | --- | --- | --- |
 | [01-readiness-assessment.md](01-readiness-assessment.md) | Einstufung des YEET-Tokens, anwendbare Pflichten, Ausnahmen, CASP-Risikoanalyse | Entwurf |
-| [02-whitepaper-entwurf-yeet.md](02-whitepaper-entwurf-yeet.md) | Krypto-Whitepaper nach MiCA Titel II (Art. 6 + Anhang I); v0.2: Contract-Rollen, Off-Chain-Belohnungssystem, Testnet-Phase eingetragen — Rest Platzhalter für Anwalt/Gründer | Entwurf v0.2 |
+| [02-whitepaper-entwurf-yeet.md](02-whitepaper-entwurf-yeet.md) | Krypto-Whitepaper nach MiCA Titel II (Art. 6 + Anhang I); v0.3: alle Teile ausformuliert, offene Angaben in der Tabelle „Verbleibende Platzhalter" am Ende (Gründer, Anwalt, Prüfer). PDF für `/api/v1/whitepaper.pdf`: `node scripts/build-whitepaper-pdf.cjs` | Entwurf v0.3 |
 | [03-chain-assessment.md](03-chain-assessment.md) | BNB Chain unter MiCA + Alternativen-Matrix + Nachhaltigkeitsangaben | Entwurf |
 | [04-compliance-checkliste.md](04-compliance-checkliste.md) | Abarbeitbare Checkliste mit Verantwortlichkeiten | Entwurf |
 | [05-zielarchitektur-non-custodial.md](05-zielarchitektur-non-custodial.md) | Zielarchitektur „Punkte + Direktauszahlung" (non-custodial) inkl. MiCA-Bewertung und Leitplanken | Entwurf |
@@ -21,10 +21,12 @@
 | [08-backend-indexer.md](08-backend-indexer.md) | Umbau Off-Chain-Buchung → On-Chain-Event-Indexing (Architektur, Migration 0037, Rust-Skeleton, Endpoint-Umbau) | Entwurf |
 | [09-ledger-und-auszahlung.md](09-ledger-und-auszahlung.md) | Off-Chain-Punkte ↔ On-Chain-YEET: Anspruch, Entstehung/Verwendung von Punkten, Umwandlung (Zustandsautomat), Batch-Auszahlung, Ledger-Abstimmung, Prüfpunkte für den Anwalt | Entwurf |
 | [10-testnet-contract.md](10-testnet-contract.md) | Nachweis: Punktesystem läuft ohne Chain; Vorschlag „ein Contract": `YeetToken` mit Minter-Rolle, Tages-Cap, Not-Aus; was undeployt bleibt; Runbook Testnet → Mainnet | Entwurf |
+| [11-nachhaltigkeitsindikatoren.md](11-nachhaltigkeitsindikatoren.md) | Nachhaltigkeitsindikatoren nach Art. 6 Abs. 1 lit. j: Methodik, Rechner (`tools/`), Erhebungsschritte — Werte noch zu erheben | Entwurf |
 
 ## Wie diese Dokumente gepflegt werden
 
-- Alle offenen Entscheidungen sind mit `TODO(strategie):` markiert — sie hängen von der
+- Im Whitepaper (02) stehen offene Angaben in `⟦…⟧` und sind an dessen Ende aufgelistet.
+- In den übrigen Dokumenten sind offene Entscheidungen mit `TODO(strategie):` markiert — sie hängen von der
   finalen Tokenisierungsstrategie ab (Verkauf ja/nein, Listing ja/nein, Ledger-Modell).
 - Alle zu verifizierenden Fakten sind mit `TODO(verify):` markiert.
 - Änderungen bitte per PR, damit die Historie der Compliance-Annahmen nachvollziehbar bleibt.

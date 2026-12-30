@@ -579,6 +579,14 @@
         "#Live",
         "#Bugfix"
       ]
+    },
+    {
+      "id": "2026-12-30-00-whitepaper",
+      "text": "The whitepaper draft linked in the footer is up to date again (version 0.3, German): who runs YEET, what the platform offers, how points turn into YEET, the token contract with its daily limit and emergency stop, the risks, and where we earn. It is still a draft: the open items are marked in yellow and listed on the last page. The token stays on the test network for now.",
+      "tags": [
+        "#Whitepaper",
+        "#YEET"
+      ]
     }
   ]
 }

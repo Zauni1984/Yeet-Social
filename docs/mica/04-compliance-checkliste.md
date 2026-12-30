@@ -50,7 +50,7 @@ Funktionsanpassungen F1–F8 sind in [06-leitplanken-validierung.md](06-leitplan
 
 | ☐ | Aufgabe | Owner | Status |
 | --- | --- | --- | --- |
-| ◐ | Whitepaper finalisieren (Dokument 02, alle ⟦Platzhalter⟧) | Anwalt + Gründer | Dev-Teil erledigt (v0.2, 2026-10-27: Teil F/G/H/J mit Contract-Rollen, Punktesystem, Testnet-Phase); offen: Anbieterdaten, Team/Roadmap, Rechtsfragen, Nachhaltigkeit, Adressen nach Deploy |
+| ◐ | Whitepaper finalisieren (Dokument 02, alle ⟦Platzhalter⟧) | Anwalt + Gründer | Dev-Teil erledigt (v0.3, 2026-12-30: alle Teile ausformuliert, Anbieterangaben aus dem Impressum, Risiken, Interessenkonflikte, Beschwerdeweg; Contract-Angaben auf Stand der gehärteten Fassung); offen: die Tabelle „Verbleibende Platzhalter" am Ende von Dokument 02 |
 | ◐ | Nachhaltigkeitsindikatoren erheben (CCRI/ESMA-Methodik, gewählte Chain) | Dev | Dev-Teil erledigt (13. Nov.): Methodik, Indikatorliste und Rechner in [11-nachhaltigkeitsindikatoren.md](11-nachhaltigkeitsindikatoren.md) + `tools/`; offen: Werte erheben (CCRI-API-Key oder eigene Erhebung, Anleitung Abschnitt 4) |
 | ☐ | iXBRL-Fassung erstellen (ESMA-RTS maschinenlesbares Format) | Anwalt/Dienstleister | offen |
 | ☐ | NCA-Notifizierung ≥ 20 Arbeitstage vor Veröffentlichung (Art. 8) | Anwalt | offen |
